@@ -661,16 +661,31 @@
     if (full) mode = "exam";
     if (mode === "exam") items.sort(function (a, b) { return LV[a.lvl] - LV[b.lvl]; });
     App.title(full ? "Full practice mock" : "Radio C16 · " + (mode === "exam" ? "exam" : "learn"));
-    var i = 0, answers = [], body = h("div"), skimT = null, clockT = null, left = 35 * 60, done = false;
+    var i = 0, answers = [], body = h("div"), skimT = null, clockT = null, left = 35 * 60, done = false, cur = null, strip = null;
     if (full) {
-      var clk = h("span", { class: "pill mono" }, "35:00");
-      scr.appendChild(h("div", { class: "box info small row", style: { gap: "8px" } }, h("span", { class: "grow" }, "39 items, easy → hard, each played once. 35 min in all, like the real listening test. Original items: a rough guide, not a /699 score."), clk));
-      clockT = setInterval(function () { left--; clk.textContent = App.mmss(Math.max(0, left)); if (left <= 0) { clearInterval(clockT); App.stopAudio(); App.toast("Time is up"); end(); } }, FAST ? 10 : 1000);
+      var clk = h("span", { class: "pill mono examclock", role: "timer", "aria-label": "Time left" }, "35:00");
+      strip = h("div", { class: "qstrip", "aria-hidden": "true" }, items.map(function (it, k) { return h("span", { title: "Question " + (k + 1) + " · " + it.lvl }); }));
+      scr.appendChild(h("div", { class: "box info small examhead" }, h("div", { class: "row", style: { gap: "8px" } }, h("span", { class: "grow" }, "39 items, easy → hard, each played once. 35 min in all, like the real listening test. Original items: a rough guide, not a /699 score."), clk), strip));
     }
+    function startClock() {
+      clockT = setInterval(function () { left--; clk.textContent = App.mmss(Math.max(0, left)); clk.classList.toggle("low", left <= 300); if (left <= 0) { clearInterval(clockT); App.stopAudio(); App.toast("Time is up"); end(); } }, FAST ? 10 : 1000);
+    }
+    // exam screen: full width, no menus, answers on the keyboard (A–D or 1–4, Space plays, Enter goes on)
+    function examOn(on) { document.body.classList.toggle("exam-mode", !!on); }
+    function onKey(e) {
+      if (!cur || e.metaKey || e.ctrlKey || e.altKey || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+      var k = (e.key || "").toLowerCase(), pos = "abcd".indexOf(k);
+      if ((k === "enter" || k === " ") && e.target && e.target.tagName === "BUTTON") return;   // a focused button handles these itself
+      if (pos < 0 && /^[1-4]$/.test(k)) pos = +k - 1;
+      if (pos >= 0 && cur.pick) { e.preventDefault(); cur.pick(pos); }
+      else if ((k === " " || k === "p") && cur.play) { e.preventDefault(); cur.play(); }
+      else if ((k === "enter" || k === "arrowright" || k === "n") && cur.next) { e.preventDefault(); cur.next(); }
+    }
+    document.addEventListener("keydown", onKey);
     if (q.stand) scr.appendChild(h("div", { class: "box warn small" }, "In-app stand-in for this task's outside set: original TCF-format items, not calibrated to the 699 scale. Online? The task's link is the calibrated option."));
     if (q.trap && TRAPS[q.trap]) scr.appendChild(h("div", { class: "box info small" }, h("b", null, TRAPS[q.trap][0] + ": "), TRAPS[q.trap][1]));
     scr.appendChild(body);
-    App.onLeave(function () { clearTimeout(skimT); clearInterval(clockT); });
+    App.onLeave(function () { clearTimeout(skimT); clearInterval(clockT); examOn(false); document.removeEventListener("keydown", onKey); });
     function item() {
       clearTimeout(skimT);
       if (i >= items.length) return end();
@@ -690,6 +705,8 @@
         trackPlay(it.file, 0, null, rate || 1).then(function () { big.classList.remove("playing"); status.textContent = chosen != null ? "" : mode === "exam" ? "Choose your answer" : "Replay as often as you like"; });
       }
       big.onclick = function () { if (big.classList.contains("playing")) { App.stopAudio(); return; } play(); };
+      cur = { pick: function (pos) { if (opts[pos]) opts[pos].click(); },
+        play: function () { if (mode === "exam" && big.classList.contains("playing")) return; big.click(); }, next: null };
       function choose(k, b) {
         if (chosen != null) return; chosen = k;
         var ok = k === it.a;
@@ -698,25 +715,30 @@
         S().r.log.push({ id: it.id, ok: ok, at: App.todayISO(), m: mode }); if (S().r.log.length > 800) S().r.log.shift();
         App.save();
         b.classList.add("on");
+        if (strip && strip.children[i]) strip.children[i].className = "done";
         if (mode === "exam") { App.stopAudio(); App.buzz(10); setTimeout(function () { i++; item(); }, 300); return; }
         opts.forEach(function (e, pos) { if (order[pos] === it.a) e.classList.add("right"); });
         if (!ok) b.classList.add("wrong");
         App.sfx(ok ? "ok" : "bad"); App.buzz(ok ? 10 : [20, 40, 20]);
         fb.appendChild(explain(it));
-        fb.appendChild(App.btn(i + 1 < items.length ? "Next item" : "See results", function () { App.stopAudio(); i++; item(); }, "block", "next"));
+        cur.next = function () { App.stopAudio(); i++; item(); };
+        fb.appendChild(App.btn(i + 1 < items.length ? "Next item" : "See results", cur.next, "block", "next"));
       }
       body.innerHTML = "";
       body.appendChild(h("div", { class: "row small muted" }, h("b", null, "Question " + (i + 1) + " / " + items.length), h("span", { class: "grow" }), h("span", { class: "pill" }, it.lvl), h("span", { class: "pill" }, KINDS[it.kind] || it.kind)));
       body.appendChild(h("div", { class: "progressbar" }, h("div", { style: { width: (100 * i / items.length) + "%" } })));
       body.appendChild(h("div", { class: "card center" }, big, status));
-      body.appendChild(h("div", { class: "card" }, h("div", { class: "examq", style: { textAlign: "left", fontSize: "18px" } }, it.q), h("div", { class: "ropts" }, opts), fb));
+      if (strip) Array.prototype.forEach.call(strip.children, function (c, k) { c.classList.toggle("cur", k === i); });
+      body.appendChild(h("div", { class: "card" }, h("div", { class: "examq", style: { textAlign: "left", fontSize: "18px" } }, it.q), h("div", { class: "ropts" }, opts),
+        h("p", { class: "kbd-hint keys-only" }, "Keys: A–D or 1–4 answer · Space " + (mode === "exam" ? "plays once" : "plays / stops") + (mode === "exam" ? "" : " · Enter next")), fb));
       if (mode === "exam") {
         var left = 3;
         (function skim() { status.textContent = "Read the question… " + left; if (left-- <= 0) { play(); return; } skimT = setTimeout(skim, FAST ? 30 : 1000); })();
       } else status.textContent = "Read the question, then tap ▶";
     }
     function end() {
-      if (done) return; done = true; clearInterval(clockT); clearTimeout(skimT);
+      if (done) return; done = true; clearInterval(clockT); clearTimeout(skimT); cur = null; examOn(false);
+      if (full) document.getElementById("topRight").innerHTML = "";   // the Leave button is for mid-mock only
       var score = answers.filter(function (a) { return a.ok; }).length, total = full ? items.length : answers.length, pct = total ? Math.round(100 * score / total) : 0;
       App.S.drills.push({ kind: "radio", n: total, score: score, d: d || App.dayN(), at: new Date().toISOString() }); if (App.S.drills.length > 400) App.S.drills.shift();
       App.addXP(total); App.save();
@@ -756,7 +778,23 @@
       }
     }
     if (!items.length) { body.appendChild(h("div", { class: "empty" }, "No items match.")); return; }
-    item();
+    if (!full) { item(); return; }
+    function begin() {
+      examOn(true); startClock(); item();
+      App.topRight(App.iconBtn("close", "Leave the mock", function () {
+        App.confirm("Leave the mock?", "Your answers so far won't be scored.", "Leave", true).then(function (y) { if (y) App.tab("radio"); });
+      }));
+    }
+    cur = { next: begin };
+    body.appendChild(h("div", { class: "card center examintro" },
+      h("h2", null, "Full practice mock · exam conditions"),
+      h("ul", { class: "small", style: { textAlign: "left", display: "inline-block", margin: "6px 0 14px" } },
+        h("li", null, "39 questions, A2 → B2, 35 minutes on the clock."),
+        h("li", null, "Each recording plays once, 3 seconds after the question appears."),
+        h("li", null, "Answer by clicking or with the keys A–D (or 1–4). No going back."),
+        h("li", null, "Headphones on, notifications off, sit as you will on exam day.")),
+      h("div", null, App.btn("Start · 35:00", begin, "", "play")),
+      h("p", { class: "kbd-hint keys-only" }, "or press Enter")));
   }
 
   // ------------------------------------------------------------------ Phrase walk (hands-free recall with the course's own phrases)

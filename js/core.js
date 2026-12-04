@@ -636,6 +636,7 @@
   App.tab = function (name) { stack = []; App.go(name); };
   App.refresh = function () { show($("#view").scrollTop); };
   App.depth = function () { return stack.length; };
+  App.rootPath = function () { return stack.length ? stack[0].p : ""; };   // the section you came in through (sidebar highlight)
   function show(y) {
     leaving.splice(0).forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
     App.stopAudio(); T.detach(); App.closeSheet();

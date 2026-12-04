@@ -483,6 +483,7 @@
       h("div", { class: "hero-text" }, h("div", { class: "eyebrow" }, raw < 1 ? "Starts " + App.fmt(1, true) : "Day " + n + " of 140 · Week " + App.day(n).w),
         h("h1", null, raw > 140 ? "All 140 days behind you" : (140 - Math.max(0, raw - 1)) + " days to exam day"),
         h("div", { class: "meta" }, "Level " + lv.lv + " · " + lv.xp + " XP · exam " + App.fmt(140, true)))));
+    if (App.goalCard) scr.appendChild(App.goalCard());
     var cs = App.SRS.counts(), best = null;
     Object.keys(App.S.mocks).forEach(function (k) { var s = App.S.mocks[k].score; if (s != null && (best == null || s > best)) best = s; });
     var sp = App.S.speak.filter(function (s) { return s.score != null; }), lastS = sp.length ? sp[sp.length - 1].score : null;

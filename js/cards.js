@@ -98,7 +98,7 @@
     wrap.appendChild(top); wrap.appendChild(pb); wrap.appendChild(stage); wrap.appendChild(under);
     scr.appendChild(wrap);
     if (cram) scr.appendChild(h("p", { class: "kbd-hint" }, "Practice mode: this does not change your review schedule."));
-    if (!App.native) scr.appendChild(h("p", { class: "kbd-hint" }, "Keys: space = show / Good · 1–4 = grade · R = replay"));
+    if (!App.native) scr.appendChild(h("p", { class: "kbd-hint keys-only" }, "Keys: space = show / Good · 1–4 = grade · R = replay"));
     function status() {
       var learning = queue.filter(function (id) { var s = App.S.cards[id]; return s && s.st !== 2; }).length;
       top.innerHTML = "";
