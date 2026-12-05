@@ -81,7 +81,7 @@
       } else {
         var len = 120, cl = clockEl(len), qslot = h("div"), asked = 0, started = false;
         var lenSeg = h("div", { class: "seg" });
-        [[90, "90 s (Phase 1)"], [120, "2:00 (exam)"]].forEach(function (o) {
+        [[90, "90 s (first 14 weeks)"], [120, "2:00 (exam)"]].forEach(function (o) {
           var b = h("button", { class: len === o[0] ? "on" : "" }, o[1]);
           b.onclick = function () { if (started) return; len = o[0]; cl.textContent = App.mmss(len); Array.prototype.forEach.call(lenSeg.children, function (x) { x.classList.remove("on"); }); b.classList.add("on"); };
           lenSeg.appendChild(b);
@@ -145,7 +145,7 @@
         });
       }
       slot.appendChild(t2Scenario(idx));
-      slot.appendChild(h("div", { class: "card" }, h("h2", null, "6-box brouillon"), box6()));
+      slot.appendChild(h("div", { class: "card" }, h("h2", null, "1-page plan (6 boxes)"), box6()));
       slot.appendChild(cl); slot.appendChild(phase);
       slot.appendChild(h("div", { class: "btns" }, startB, App.btn("New situation", function () { App.timer.stop(true); idx = App.pickFresh("t2", T2.length); draw(); }, "ghost", "shuffle")));
       slot.appendChild(h("div", { class: "grid2" }, qc, fc));
@@ -239,16 +239,16 @@
       body.appendChild(head("Task 1 · Entretien dirigé", "1 of 3")); body.appendChild(cl); body.appendChild(slot);
       body.appendChild(h("div", { class: "btns" }, App.btn("Next question", ask, "ghost", "next")));
       body.appendChild(recw);
-      recw.start().then(function () { ask(); run(120, "Sim · Task 1", cl, function () { recw.stop().then(task2); }); });
+      recw.start().then(function () { ask(); run(120, "Speaking run · Task 1", cl, function () { recw.stop().then(task2); }); });
     }
     function task2() {
       body.innerHTML = "";
       var cl = clockEl(120), phase = h("div", { class: "center small muted" }, "2:00 preparation"), qc = counter("Questions asked", "8–12"), recw = App.recUI({ name: App.recName(d, "sim_T2"), d: d, kind: "sim" });
       body.appendChild(head("Task 2 · Interaction", "2 of 3")); body.appendChild(t2Scenario(t2i));
       body.appendChild(h("div", { class: "card" }, box6())); body.appendChild(cl); body.appendChild(phase); body.appendChild(qc); body.appendChild(recw);
-      run(120, "Sim · Task 2 prep", cl, function () {
+      run(120, "Speaking run · Task 2 plan", cl, function () {
         phase.textContent = "3:30 role-play · you lead";
-        recw.start().then(function () { run(210, "Sim · Task 2", cl, function () { qT2 = qc.get(); recw.stop().then(task3); }); });
+        recw.start().then(function () { run(210, "Speaking run · Task 2", cl, function () { qT2 = qc.get(); recw.stop().then(task3); }); });
       });
     }
     function task3() {
@@ -258,7 +258,7 @@
       body.appendChild(head("Task 3 · Point de vue", "3 of 3")); body.appendChild(card); body.appendChild(cl); body.appendChild(ib); body.appendChild(sp); body.appendChild(recw);
       card.play().then(function () {
         sp.begin();
-        recw.start().then(function () { run(270, "Sim · Task 3", cl, function () { recw.stop().then(score); }, function (el) { if (hits.length && el >= hits[0]) { hits.shift(); fire(); } }); });
+        recw.start().then(function () { run(270, "Speaking run · Task 3", cl, function () { recw.stop().then(score); }, function (el) { if (hits.length && el >= hits[0]) { hits.shift(); fire(); } }); });
       });
     }
     function score() {
@@ -352,7 +352,7 @@
       else if (src === "mine") items = App.S.custom.slice(-8).map(function (c) { return { fr: c.fr, en: c.en, cue: c.hint, card: c }; });
     }
     load();
-    var focus = row && row.p && row.p.focus ? row.p.focus : "today's Must-Nail phrases";
+    var focus = row && row.p && row.p.focus ? row.p.focus : "today's phrases";
     scr.appendChild(h("div", { class: "box info small" }, h("b", null, "Say: " + focus + ". "), App.canListen() ? "Tap the mic, speak at normal speed; the phone's French recognizer writes what it understood." : "Use your keyboard's microphone (voice typing set to French) in each box, or type what the phone heard.", " Exact matches count. One retry per miss, using the sound cue."));
     var seg = h("div", { class: "seg" });
     [["day", "Day " + d + " phrases"], ["recent", "Recent cards"], ["mine", "My cards"]].forEach(function (o) {
@@ -401,9 +401,9 @@
       App.add(sum, [h("h2", null, "1st " + first + "/" + n + " · after retry " + retry + "/" + n), mis.length ? h("p", { class: "small" }, "Misheard: " + mis.slice(0, 12).join(", ")) : null]);
       if (done === n && row && q.rid) {
         var tgt = row.p && row.p.target ? +String(row.p.target).split("/")[0] : Math.ceil(n * 0.8), pass = retry >= tgt;
-        var w = /1st/.test(row.w || "") ? { 0: first, 1: retry, 2: mis.slice(0, 6).join(", ") } : /STT/.test(row.w || "") ? { 0: retry, 1: n } : { 0: retry + "/" + n };
+        var w = /1st/.test(row.w || "") ? { 0: first, 1: retry, 2: mis.slice(0, 6).join(", ") } : /STT|Dictation/.test(row.w || "") ? { 0: retry, 1: n } : { 0: retry + "/" + n };
         App.rowResult(d, q.rid, { w: w, gate: pass });
-        sum.appendChild(h("p", { class: "small " + (pass ? "" : "muted") }, pass ? "Gate passed ✓ (written into Day " + d + ")" : "Target " + tgt + "/" + n + ": not yet. Re-say the misses with the cue."));
+        sum.appendChild(h("p", { class: "small " + (pass ? "" : "muted") }, pass ? "Passed ✓ (marked done on Day " + d + ")" : "Target " + tgt + "/" + n + ": not yet. Re-say the misses with the cue."));
         if (pass) App.confetti();
         logSpeak({ kind: "stt", n: n, score: retry });
       }
@@ -506,7 +506,7 @@
     scr.appendChild(h("div", { class: "hero" }, h("div", { class: "hero-text", style: { paddingRight: 0 } },
       h("div", { class: "eyebrow" }, "Tutor sessions · " + nDone + " of " + sessions.length + " done"),
       h("h1", null, next ? "Next: session " + next.k + " · Day " + next.d : "All sessions done"),
-      h("div", { class: "meta" }, next ? L.fmtDate(App.dateOf(next.d), true) + " · Script " + next.s + (next.s === "A" ? " (Tier-1)" : " (Tier-2 strict sim)") : ""))));
+      h("div", { class: "meta" }, next ? L.fmtDate(App.dateOf(next.d), true) + " · Script " + next.s + (next.s === "A" ? " (practice lesson)" : " (strict scored test)") : ""))));
     var script = q.script || (d >= 99 ? "B" : "A");
     var log = App.S.preply[d] || (App.S.preply[d] = { focus: "", corr: ["", "", "", "", ""], fix: "" });
     var focus = h("input", { class: "input", placeholder: "Today's focus line (e.g. Task 3 nuance)", value: log.focus || "" });
@@ -515,7 +515,7 @@
       h("div", { class: "guide" }, h("div", { class: "script" }, C.scripts[script])),
       h("label", { class: "field" }, h("span", null, "Focus line"), focus),
       h("div", { class: "btns" }, App.btn("Copy script + focus", function () { App.copy(C.scripts[script] + (log.focus ? "\n\nFocus aujourd'hui : " + log.focus : ""), "Script copied"); }, "", "copy"),
-        App.btn(script === "A" ? "Show Script B" : "Show Script A", function () { App.go("preply" + qs({ d: d, script: script === "A" ? "B" : "A" }), true); }, "ghost"))));
+        App.btn(script === "A" ? "Show lesson plan B" : "Show lesson plan A", function () { App.go("preply" + qs({ d: d, script: script === "A" ? "B" : "A" }), true); }, "ghost"))));
     var corr = h("div");
     log.corr.forEach(function (c, i) {
       var inp = h("input", { class: "input", placeholder: "Correction " + (i + 1) + " (French model sentence)", value: c || "" });
@@ -547,7 +547,7 @@
     if (!row) { scr.appendChild(h("div", { class: "empty" }, "No retrieval task on this day.")); return; }
     var got = [];
     row.steps.forEach(function (s, i) {
-      var days = []; var re = /<b>D(\d+)<\/b>/g, m; while ((m = re.exec(s))) days.push(+m[1]);
+      var days = []; var re = /<b>(?:D|Day )(\d+)<\/b>/g, m; while ((m = re.exec(s))) days.push(+m[1]);
       var reveal = h("div", { hidden: true });
       days.forEach(function (x) {
         var X = App.day(x), hook = (D.retr || []).filter(function (r) { return r.d === x; })[0];
@@ -564,7 +564,7 @@
     function tally() {
       var n = row.steps.length, a = got.filter(function (x) { return x !== undefined; }).length, s = got.filter(Boolean).length;
       if (a < n) return;
-      sum.hidden = false; sum.innerHTML = ""; App.add(sum, [h("div", { class: "scoreline" }, s + " / " + n), h("p", { class: "muted" }, s === n ? "Chain held ✓" : "Missed probes come back tomorrow: re-hear them tonight.")]);
+      sum.hidden = false; sum.innerHTML = ""; App.add(sum, [h("div", { class: "scoreline" }, s + " / " + n), h("p", { class: "muted" }, s === n ? "Chain held ✓" : "Missed questions come back tomorrow: hear them again tonight.")]);
       if (q.rid) App.drillToRow(d, q.rid, s, s === n);
       if (s === n) App.confetti();
     }
@@ -588,10 +588,10 @@
       App.li("mic", "Dictation check", "Is your French understood? Word-by-word diff", function () { App.go("stt"); }),
       App.li("replay", "Shadowing studio", "Model · loop ×3 · record · compare", function () { App.go("shadow"); }),
       App.li("list", "95 spoken frames", "Task 1, 2, 3 building blocks with audio", function () { App.go("frames"); }),
-      App.li("bulb", "Retrieval chain", "Today's 1-3-7-14-28 probes", function () { App.go("retrieve"); })));
+      App.li("bulb", "Retrieval chain", "Today's memory questions (from 1, 3, 7, 14 and 28 days ago)", function () { App.go("retrieve"); })));
     scr.appendChild(h("div", { class: "list" },
       App.li("school", "Preply hub", "Scripts A/B, corrections → cards, all 41 sessions", function () { App.go("preply"); }, "var(--p)"),
       App.li("mic", "My recordings", "Every take, by day · share with your tutor", function () { App.go("recs"); }),
-      App.li("gauge", "Speaking scores", "Tutor /20 + sims, chart vs NCLC 5 / 6", function () { App.go("speaklog"); })));
+      App.li("gauge", "Speaking scores", "Tutor scores /20 + speaking runs, chart vs NCLC 5 / 6", function () { App.go("speaklog"); })));
   });
 })();

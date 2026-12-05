@@ -79,7 +79,7 @@
     if (st.susp) return "Suspended";
     if (st.st === 1) return "Learning (step " + (st.step + 1) + ")";
     if (st.st === 3) return "Relearning";
-    return "Review · next " + L.fmtDate(L.parseISO(st.due), true) + " · stability " + (st.S || 0).toFixed(1) + " d · " + st.reps + " reps · " + st.lapses + " lapses";
+    return "Review · next " + L.fmtDate(L.parseISO(st.due), true) + " · memory ~" + Math.max(1, Math.round(st.S || 0)) + " days · seen " + st.reps + "× · forgotten " + st.lapses + "×";
   }
   function flag(c) { return c.v === "ca" ? "🇨🇦 CA" : "🇫🇷 FR"; }
 
@@ -207,7 +207,7 @@
     ring.set(cnt.due ? 0.02 : 1, String(cnt.due));
     scr.appendChild(h("div", { class: "hero" },
       h("div", { class: "ring-wrap" }, ring, h("div", { class: "ring-sub" }, "due")),
-      h("div", { class: "hero-text" }, h("div", { class: "eyebrow" }, "FSRS · retention " + SRS.retention()),
+      h("div", { class: "hero-text" }, h("div", { class: "eyebrow" }, "Cards · aim to remember " + Math.round(SRS.retention() * 100) + "%"),
         h("h1", null, cnt.due ? cnt.due + " to review" : "All caught up"),
         h("div", { class: "meta" }, cnt.newLeft + " new left today · " + cnt.learning + " learning · " + (lg.n || 0) + " reviewed today (" + Math.round((lg.ms || 0) / 60000) + " min)")),
       h("div", { class: "daynav" },
@@ -235,7 +235,7 @@
       h("div", { class: "stat" }, h("div", { class: "v" }, cnt.backlog), h("div", { class: "l" }, "unlocked, not started"))));
     scr.appendChild(h("div", { class: "list" },
       App.li("search", "Browse all cards", "Search French or English · play both accents", function () { App.go("browse"); }),
-      App.li("plus", "Add your own card", "Coach corrections, mock chunks, your answers", function () { App.go("card/add"); }, "var(--ok)"),
+      App.li("plus", "Add your own card", "Tutor corrections, practice-test phrases, your answers", function () { App.go("card/add"); }, "var(--ok)"),
       App.li("today", "Practise a day's cards", "Cram mode · schedule unchanged", function () {
         var inp = h("input", { class: "input", type: "number", min: 1, max: 140, value: App.dayN() });
         App.sheet(h("div", null, h("h2", null, "Which day?"), inp, h("div", { class: "btns" }, App.btn("Practise", function () { var x = Math.min(140, Math.max(1, +inp.value || 1)); App.closeSheet(); App.go("review/day" + qs({ day: x })); }))));
@@ -246,10 +246,10 @@
     [["card", "Book's mix"], ["fr", "🇫🇷 only"], ["ca", "🇨🇦 only"], ["both", "Both"]].forEach(function (o) {
       seg.appendChild(h("button", { class: App.S.set.voice === o[0] ? "on" : "", onclick: function () { App.S.set.voice = o[0]; App.save(); App.refresh(); } }, o[1]));
     });
-    var tog = h("button", { class: "tog" + (App.S.set.p2cards ? " on" : ""), "aria-label": "Phase 2 Must-Nail cards", onclick: function () { App.S.set.p2cards = !App.S.set.p2cards; App.save(); App.refresh(); } });
+    var tog = h("button", { class: "tog" + (App.S.set.p2cards ? " on" : ""), "aria-label": "Exam-phase key phrase cards", onclick: function () { App.S.set.p2cards = !App.S.set.p2cards; App.save(); App.refresh(); } });
     scr.appendChild(h("div", { class: "card" }, h("h2", null, "Card options"),
       h("div", { class: "field" }, h("span", null, "Card voice (the book's mix = every 3rd card Canadian)"), seg),
-      h("div", { class: "switch" }, h("div", null, h("b", null, "Phase 2 Must-Nail cards"), h("div", { class: "small muted" }, "Off by default: Days 99–126 new cards are error-mined (your own). Turn on to also unlock the pre-made Day 99+ cards.")), tog)));
+      h("div", { class: "switch" }, h("div", null, h("b", null, "Exam-phase key phrase cards"), h("div", { class: "small muted" }, "Off by default: Days 99–126 new cards are error-mined (your own). Turn on to also unlock the pre-made Day 99+ cards.")), tog)));
   });
 
   // ------------------------------------------------------------------ browse + detail
@@ -328,7 +328,7 @@
       seg.appendChild(b);
     });
     var cnt = App.S.custom.length;
-    scr.appendChild(h("div", { class: "box info small" }, "Front = audio only (the phone's French voice reads it). Back = French + English. Make every 3rd card Canadian. Source: coach corrections, mock chunks, your own answers."));
+    scr.appendChild(h("div", { class: "box info small" }, "Front = audio only (the phone's French voice reads it). Back = French + English. Make every 3rd card Canadian. Ideas: tutor corrections, phrases from practice tests, your own answers."));
     scr.appendChild(h("div", { class: "card" },
       h("label", { class: "field" }, h("span", null, "French"), fr),
       h("label", { class: "field" }, h("span", null, "English"), en),

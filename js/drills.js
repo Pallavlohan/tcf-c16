@@ -123,7 +123,7 @@
     function intro() {
       body.innerHTML = "";
       body.appendChild(h("div", { class: "card center" },
-        h("div", { class: "eyebrow muted small" }, "HVPT · set " + code),
+        h("div", { class: "eyebrow muted small" }, "Sound pairs · set " + code),
         h("h2", null, info[1] + " · " + n + " items"),
         h("p", { class: "muted" }, "e.g. " + info[2] + ". " + (vm === "many" ? "20 different voices (France + Canada)." : "2 voices.") + " Say the word aloud before you tap." + (target ? " Target " + target + "/" + n + "." : "")),
         h("button", { class: "btn block", onclick: item }, App.ic("play"), "Start")));
@@ -207,7 +207,7 @@
       if (pass) { App.confetti(); App.sfx("done"); }
       body.innerHTML = "";
       body.appendChild(h("div", { class: "card center" }, h("div", { class: "stars", style: { color: "var(--accent)" } }, stars(pct)), h("div", { class: "scoreline" }, pct + "%"),
-        h("p", { class: "muted" }, hits + " of " + total + " words caught · gate ≥ 80%"),
+        h("p", { class: "muted" }, hits + " of " + total + " words caught · aim: 80% or more"),
         h("div", { class: "btns" }, App.btn("New set", function () { items = App.shuffle(pool).slice(0, n); i = 0; hits = 0; total = 0; item(); }, "", "replay"), App.btn("Done", function () { App.back(); }, "ghost"))));
       if (d && rid) {
         var row = App.day(+d).rows.filter(function (r) { return r.id === rid; })[0], nb = row && row.w ? (row.w.match(/<span class="w/g) || []).length : 0;
@@ -289,7 +289,7 @@
     var g1 = h("div", { class: "opt-grid" });
     DR.numInfo.forEach(function (x) { g1.appendChild(h("button", { class: "opt", onclick: function () { App.go("nums" + qs({ code: x[0], count: 20 })); } }, h("b", null, x[1]), h("span", null, x[2]))); });
     scr.appendChild(h("div", { class: "card" }, g1));
-    scr.appendChild(h("div", { class: "sec-title" }, "Sound pairs (HVPT)", h("small", null, "tap the word you heard")));
+    scr.appendChild(h("div", { class: "sec-title" }, "Sound pairs", h("small", null, "tap the word you heard")));
     var g2 = h("div", { class: "opt-grid" });
     DR.setInfo.forEach(function (x) { g2.appendChild(h("button", { class: "opt", onclick: function () { App.go("pairs" + qs({ code: x[0], count: 20 })); } }, h("b", null, x[1]), h("span", null, x[2]))); });
     var seg = h("div", { class: "seg", style: { marginTop: "10px" } });
@@ -302,7 +302,7 @@
       App.li("headphones", "Micro-dictation", "4 sentences from the course audio · ≤ 3 plays each", function () { App.go("micro"); }, "var(--a)"),
       App.li("vol", "Canadian lexicon", "22 Quebec traps with both accents", function () { App.go("lexicon"); }, "var(--bad)"),
       App.li("target", "Trap decoder", "How Listening distractors are built", function () { App.go("guide/g13"); }, "var(--c)"),
-      App.li("link", "Listening resources", "Podcasts, radio, mock tests (opens outside the app)", function () { App.go("links"); })));
+      App.li("link", "Listening resources", "Podcasts, radio, practice tests (opens outside the app)", function () { App.go("links"); })));
     if (recent.length) {
       scr.appendChild(h("div", { class: "sec-title" }, "Recent"));
       scr.appendChild(h("div", { class: "card" }, recent.map(function (r) {

@@ -215,6 +215,37 @@
     if (a2 >= 0.7) return { k: "close", t: "Below NCLC 5: B1 items are the gap" };
     return { k: "build", t: "Below NCLC 5: secure A2 items first" };
   }
+  // Practice mock: which 39 recordings, and is the score a fair first try? Two held-out forms (A, B: 10 A2 + 17 B1 +
+  // 12 B2 each, never used in practice) are used in turn; after that, fresh practice items. A score counts as a first
+  // try only when none of the 39 recordings was heard before.
+  var MOCK_SHAPE = { A2: 10, B1: 17, B2: 12 }, LV_ORDER = { A2: 0, B1: 1, B2: 2 };
+  function mockForms(items) {
+    var out = {};
+    ["A", "B"].forEach(function (f) {
+      var its = items.filter(function (it) { return it.form === f; }), n = {};
+      its.forEach(function (it) { n[it.lvl] = (n[it.lvl] || 0) + 1; });
+      if (its.length === 39 && Object.keys(MOCK_SHAPE).every(function (l) { return n[l] === MOCK_SHAPE[l]; })) out[f] = its;
+    });
+    return out;
+  }
+  // want: "A" | "B" | "mix" | undefined (= the first form not heard yet, else fresh practice items); mix() returns 39 practice items
+  function mockPlan(items, seen, want, mix) {
+    seen = seen || {};
+    var forms = mockForms(items);
+    function heard(its) { return its.filter(function (it) { return seen[it.id]; }).length; }
+    var fresh = Object.keys(forms).filter(function (f) { return !heard(forms[f]); });
+    var form = want === "mix" ? "mix" : forms[want] ? want : fresh[0] || "mix";
+    var its = form === "mix" ? (mix ? mix() : []) : forms[form].slice();
+    its.sort(function (a, b) { return LV_ORDER[a.lvl] - LV_ORDER[b.lvl]; });   // stable: a form keeps its own order inside a level
+    var hd = heard(its);
+    return { form: form, items: its, heard: hd, first: its.length > 0 && hd === 0, fresh: fresh,
+      forms: Object.keys(forms).map(function (f) { return { f: f, heard: heard(forms[f]) }; }) };
+  }
+  // "form A, first try" · "form B, repeat" · "practice items, first try" · "" for mocks taken before forms existed
+  function mockLabel(m) {
+    if (!m || !m.form) return "";
+    return (m.form === "mix" ? "practice items" : "form " + m.form) + ", " + (m.first ? "first try" : "repeat");
+  }
   // Speaking self-check: share of rubric criteria met -> /20 estimate on the TCF scale (NCLC 5 = 6, NCLC 6 = 7-9)
   function speakBand(met, total) {
     var r = total ? met / total : 0;
@@ -285,11 +316,188 @@
     return t;
   }
 
+  // ------------------------------------------------------------------ plain-English notes for the course's own terms (tap to explain)
+  // [pattern (case-insensitive, whole words), a short explanation a tired beginner reads in 5 seconds]
+  var GLOSS = [
+    ["passé composé", "the 'did' past for finished actions: j'ai parlé = I spoke."],
+    ["imparfait", "the 'was doing / used to' past for scenes and habits: je parlais = I was speaking."],
+    ["plus-que-parfait", "the 'had done' past: j'avais parlé = I had spoken. You only need to recognise it."],
+    ["futur proche", "the 'going to' future: je vais parler = I'm going to speak."],
+    ["futur simple", "the 'will' future: je parlerai = I will speak."],
+    ["conditionnel|conditional stems?|conditional", "the 'would' form: je parlerais = I would speak."],
+    ["gérondif", "en + -ant: en marchant = while walking, by walking."],
+    ["impératif|imperative", "the command form: Écoutez ! = Listen!"],
+    ["partitives?", "du, de la, des = 'some': je bois du café = I drink (some) coffee."],
+    ["liaisons?", "a silent last letter is said because the next word starts with a vowel: vous‿avez = voo-zah-vay."],
+    ["enchaînement", "a word's last sound runs into the next word: il‿habite = ee-la-beet."],
+    ["nasal vowels?|nasals?", "a vowel said through the nose with no n sound at the end: an, in, on (vent, vin, vont)."],
+    ["unaspirated", "said without a puff of air, like Hindi प त क."],
+    ["dental", "the tongue touches the back of the top teeth, like Hindi त द."],
+    ["retroflex", "the tongue curled back, like Hindi ट ड. French never does this."],
+    ["affrication|affricated", "in Quebec French, t and d before i or u become ts and dz: tu → tsu, dire → dzire."],
+    ["pronominal verbs?|pronominals?", "a verb with an extra me / te / se: je me lève = I get up."],
+    ["relative pronouns?", "qui, que, où: words that join two sentences: la ville où j'habite."],
+    ["object pronouns?", "le, la, les, lui, leur replace a noun: je le vois = I see him (or it)."],
+    ["past participles?|participles?", "the verb form after avoir or être: parlé, fini, venu."],
+    ["infinitives?", "the dictionary form of a verb: parler, finir, prendre."],
+    ["auxiliar(?:y|ies)", "the helper verb in the past: avoir or être (j'ai parlé, je suis venu)."],
+    ["shadowing", "play a recording and speak along with it, a split second behind, copying the rhythm."],
+    ["retrieval", "recalling from memory without looking: the strongest way to make words stick."],
+    ["spaced (?:repetition|refreshers?|reviews?)", "reviewing at growing gaps (1, 3, 7, 14, 28 days), just before you would forget."],
+    ["interleav(?:ing|ed)", "mixing different kinds of practice in one session instead of one kind at a time."],
+    ["comprehensible input", "audio you mostly understand: the main fuel for listening progress."],
+    ["chunks?", "a group of words learned as one piece: je voudrais…, est-ce que je peux… ?"],
+    ["connectors?", "linking words: d'abord, ensuite, parce que, mais, donc."],
+    ["stance", "your position on the topic: for, against, or 'it depends'."],
+    ["paraphrases?|paraphrased", "the same meaning in different words. TCF answers usually paraphrase what you heard."],
+    ["distractors?", "a wrong option written to look right, often using words you heard."],
+    ["single[- ]play", "the audio plays once only, as in the real TCF Listening test."],
+    ["register(?=[^.]{0,30}\\b(?:tu|vous)\\b)", "how formal you are: vous (formal) or tu (friends)."],
+    ["intonation", "the rise and fall of your voice: a rising voice turns a sentence into a question."],
+    ["minimal pairs?", "two words that differ by one sound only: tu / tout."],
+    ["brouillon", "the scrap paper you get in Task 2's 2-minute preparation: keywords only."],
+    ["autopsy", "going through a mock's mistakes one by one to find each cause."],
+    ["proof gate", "the end-of-week check you pass before moving on."],
+    ["O-Days?", "off day: the longer plan. W-Day = workday: the shorter plan."],
+    ["W-Days?", "workday: the shorter plan. O-Day = off day: the longer plan."],
+    ["NCLC", "Canada's language benchmark scale. C16 needs NCLC 5 in Listening and Speaking."],
+    ["CEFR", "the A1 → C2 level scale: A = beginner, B = intermediate, C = advanced."],
+    ["[ABC][0-2](?:\\.[1-3])?", "a language level: A = beginner, B = intermediate, C = advanced (A0 = before A1)."],
+    ["mocks?", "a full practice test under exam conditions."],
+    ["4–3–2", "say the same thing in 4, then 3, then 2 minutes: more speed, no new words."],
+    ["Task 1", "Speaking part 1: a 2-minute guided interview about you, no preparation."],
+    ["Task 2", "Speaking part 2: 2 minutes of preparation, then a 3 min 30 role-play where you ask the questions."],
+    ["Task 3", "Speaking part 3: 4 min 30 giving and defending an opinion, no preparation."],
+    ["FSRS", "the card scheduler: each card comes back just before you would forget it."],
+    ["HVPT", "sound-pair training with many different voices, so your ear learns the sound, not one speaker."],
+    ["STT", "speech-to-text: the phone types what you said, so you can check how clear you were."],
+    ["IPA", "phonetic symbols. The app writes sounds as plain spellings instead (ou, u, an, in, on)."],
+    ["TIER [123]", "how strong the research is: 1 = strong evidence, 2 = study evidence, 3 = coach's rule."]
+  ];
+  var glossRe = new RegExp(GLOSS.map(function (g) { return "(?<![\\wÀ-ÿ])(" + g[0] + ")(?![\\wÀ-ÿ])"; }).join("|"), "gi");
+  // glossary terms in a text, the first occurrence of each entry only (seen carries over between calls): [{i, len, entry, term, text}]
+  function glossFind(text, seen) {
+    var out = [], m; seen = seen || {}; glossRe.lastIndex = 0;
+    while ((m = glossRe.exec(text))) {
+      var g = 1; while (g < m.length && m[g] === undefined) g++;
+      var k = g - 1;
+      if (!seen[k]) { seen[k] = 1; out.push({ i: m.index, len: m[0].length, entry: k, term: m[0], text: GLOSS[k][1] }); }
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------ silent letters (Pre-Flight sound box)
+  // Marks the letters of a French phrase that are NOT pronounced. Conservative by design: before a vowel a final consonant
+  // may be linked (liaison), so only the letters that stay silent there are marked; words whose last letter is said, or
+  // varies, are listed in SAID and never marked.
+  var SAID = {};
+  ("bus plus fils os ours mars hélas jadis tennis autobus virus campus bonus terminus maïs cassis express stress " +
+   "sinus atlas oasis iris bis huit sept net jet set internet test ouest brut dot chut rapt scout basket foot short flirt sprint toast " +
+   "transit kit but août soit sud stand david madrid index fax lynx relax max gaz quiz jazz stop cap top slip handicap ketchup clip cricket podcast " +
+   "jeep bip week end weekend club concept direct correct exact contact impact intact strict tact compact district ok " +
+   "chef neuf cinq mœurs albatros rhinocéros cosmos pathos ananas couscous cactus prospectus " +
+   "hamster fier hier cher mer fer hiver super amer ver enfer cancer laser poker leader scooter starter master revolver " +
+   "bulldozer cocker interviewer boxer joker manager designer chat").split(" ").forEach(function (w) { SAID[w] = 1; });
+  var MONO_E = { je: 1, me: 1, te: 1, se: 1, le: 1, de: 1, ce: 1, ne: 1, que: 1 };
+  var SILENT_C = { blanc: 1, franc: 1, tabac: 1, estomac: 1, porc: 1, banc: 1, flanc: 1, caoutchouc: 1, croc: 1, escroc: 1, accroc: 1 };
+  var SILENT_G = { long: 1, sang: 1, rang: 1, "étang": 1, poing: 1, coing: 1, hareng: 1 };
+  var SILENT_L = { gentil: 1, outil: 1, fusil: 1, sourcil: 1, persil: 1 };
+  var WHOLE = { respect: 2, aspect: 2, prompt: 2, monsieur: 1, messieurs: 2, clef: 1, plomb: 1, gentils: 2 };
+  var ERS_SAID = { vers: 1, divers: 1, univers: 1, travers: 1, envers: 1, revers: 1, pervers: 1, tiers: 1 };   // -ers words that keep the r   // silent letters at the end
+  var NO_H = /^(haut|hauts|haute|hautes|héros|hockey|hollande|honte|hasard|hall|handicap|hamburger|haricots?|huit|hache|haine|homard|hors|housse|hâte)$/;
+  var ENT_VERB = {};  // -ent verbs (ils parlent): the whole "ent" is silent; any other -ent word keeps its "en" sound
+  ("aiment arrivent attendent changent commencent comprennent connaissent décident demandent deviennent disent doivent dorment " +
+   "écoutent entendent habitent jouent laissent lisent mangent mettent montent parlent partent passent paient payent " +
+   "pensent peuvent prennent préfèrent regardent rentrent restent reviennent savent sentent servent sortent tiennent travaillent " +
+   "trouvent vendent viennent vivent veulent aident cherchent coûtent posent répondent finissent choisissent apprennent " +
+   "appellent achètent essaient envoient suivent oublient utilisent existent manquent ferment ouvrent offrent marchent montrent " +
+   "pratiquent proposent racontent remplissent réussissent visitent votent étudient vérifient expliquent organisent fonctionnent " +
+   "occupent inscrivent amènent emmènent souhaitent permettent promettent reçoivent boivent croient voient courent " +
+   "conduisent construisent produisent traduisent écrivent décrivent attirent augmentent baissent diminuent dépendent descendent " +
+   "perdent gagnent coupent tombent pleurent rient sourient emportent isolent rapprochent rassurent").split(" ").forEach(function (w) { ENT_VERB[w] = 1; });
+  var VOW = /^[aeiouyàâäéèêëîïôöùûüœæh]/i, HASV = /[aeiouyàâäéèêëîïôöùûüœ]/i;
+  // silent ranges [[from, to), …] inside one word; next = the following word ("" at a pause), hyph = joined by "-"
+  function silentRanges(w, next, prev, first, hyph) {
+    var lw = w.toLowerCase(), n = lw.length, R = [];
+    if (!first && /^[A-ZÀ-Ý]/.test(w)) return R;                                  // a name mid-sentence: leave it alone
+    if (/\d/.test(w) || !HASV.test(lw) || /^(mme|mlle|mm)$/.test(lw)) return R;
+    if (/^h/.test(lw) && n > 1) R.push([0, 1]); else if (/^(th|rh)/.test(lw)) R.push([1, 2]);   // h is never said
+    var before = !!next && VOW.test(next) && !NO_H.test(next.toLowerCase());
+    var nx = (next || "").toLowerCase();
+    function end(k) { if (k < n) R.push([k, n]); }
+    if (lw === "tous") { if (/^(les|mes|tes|ses|ces|nos|vos|leurs|deux|trois|ceux|celles?)$/.test(nx)) end(n - 1); return R; }   // tous les jours / l'affaire de tous
+    if (lw === "sens") { if (/^(je|j|tu|me|te|ne)$/.test(prev)) end(n - 1); return R; }                                             // je me sens / à mon sens
+    if (SAID[lw] || (lw === "fait" && prev === "en") || (lw === "est" && /^(l|nord|sud)$/.test(prev))) return R;
+    var sing = lw.slice(0, -1);
+    if (WHOLE[lw]) end(n - WHOLE[lw]);
+    else if (/s$/.test(lw) && SAID[sing] && !/[sxz]$/.test(sing)) { if (!before) end(n - 1); }                                  // tests, clubs, chefs
+    else if (/ers$/.test(lw) && n > 4 && !ERS_SAID[lw]) R.push([n - 2, before ? n - 1 : n]);                                   // métiers, loyers
+    else if (lw === "six" || lw === "dix") { if (next && !before && !hyph) end(n - 1); }
+    else if (lw === "vingt") { if (prev === "quatre" || !hyph) R.push([n - 2, before ? n - 1 : n]); else R.push([n - 2, n - 1]); }
+    else if (lw === "et") end(n - 1);
+    else if (ENT_VERB[lw] || /aient$/.test(lw)) R.push([n - 3, before ? n - 1 : n]);
+    else if (SILENT_L[lw]) end(n - 1);
+    else if (SILENT_C[lw] || SILENT_G[lw]) { if (!before) end(n - 1); }
+    else if (/er$/.test(lw) && n > 3) { if (!(before && /^(premier|dernier|léger)$/.test(lw))) end(n - 1); }
+    else if (/[stdxzp]$/.test(lw)) {
+      var k = n;
+      while (k > 0 && /[stdxzp]/.test(lw[k - 1])) k--;
+      if (k > 0 && lw[k - 1] === "g" && lw[k] === "t") k--;                      // doigt, vingts
+      if (k === n - 1 && lw[n - 1] === "s" && lw[n - 2] === "e" && n > 3 && !/^(les|des|mes|tes|ses|ces)$/.test(lw)) k--;   // bonnes, parles
+      if (k > 0 && k < n) R.push([k, before ? n - 1 : n]);
+    } else if (/e$/.test(lw) && n > 1 && !MONO_E[lw]) end(n - 1);               // bonne, une, journée
+    return R.filter(function (r) { return r[1] > r[0]; });
+  }
+  // → [[text, silent?], …] covering the whole phrase in order
+  function silent(phrase) {
+    var s = String(phrase || ""), re = /[A-Za-zÀ-ÖØ-öø-ÿœŒæÆ]+/g, m, words = [], out = [], last = 0;
+    while ((m = re.exec(s))) words.push({ i: m.index, w: m[0] });
+    function put(t, sil) { if (!t) return; if (out.length && out[out.length - 1][1] === sil) out[out.length - 1][0] += t; else out.push([t, sil]); }
+    words.forEach(function (x, j) {
+      var gap = j + 1 < words.length ? s.slice(x.i + x.w.length, words[j + 1].i) : "";
+      var pause = j + 1 >= words.length || /[.,;:!?…()«»"“”—–\/]/.test(gap);
+      var prev = j ? words[j - 1].w.toLowerCase() : "", first = j === 0 || /[.!?…]\s*$/.test(s.slice(0, x.i));
+      var R = silentRanges(x.w, pause ? "" : words[j + 1].w, prev, first, gap === "-");
+      put(s.slice(last, x.i), false);
+      var p = 0;
+      R.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (r) { put(x.w.slice(p, r[0]), false); put(x.w.slice(r[0], r[1]), true); p = r[1]; });
+      put(x.w.slice(p), false);
+      last = x.i + x.w.length;
+    });
+    put(s.slice(last), false);
+    return out;
+  }
+
+  // ------------------------------------------------------------------ the day's 1-page Pre-Flight sheet (5 blocks, plain text)
+  function plain(x) {
+    return String(x == null ? "" : x).replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+  }
+  function preflight(D) {
+    var phr = (D.phr || []).map(function (p) { return { fr: plain(p.fr), en: plain(p.en), cue: plain(p.cue) }; }), n = phr.length;
+    // sound box: the 4 phrases with the most silent letters, in course order
+    var scored = phr.map(function (p, i) { var m = silent(p.fr); return { i: i, p: p, marks: m, n: m.filter(function (x) { return x[1]; }).reduce(function (a, x) { return a + x[0].length; }, 0) }; });
+    var top = scored.slice().sort(function (a, b) { return b.n - a.n || a.i - b.i; }).slice(0, 4).sort(function (a, b) { return a.i - b.i; });
+    var picks = []; if (n) [0, Math.floor((n - 1) / 2), n - 1].forEach(function (i) { if (picks.indexOf(i) < 0) picks.push(i); });
+    var P = {
+      goal: D.goal ? plain(D.goal.skill) : plain(D.title), why: D.goal ? plain(D.goal.why) : "",
+      sounds: top.map(function (x) { return { fr: x.p.fr, marks: x.marks, cue: x.p.cue }; }),
+      chunks: phr.slice(0, 8).map(function (p) { return { en: p.en, fr: p.fr }; }),
+      rules: (D.spot || []).slice(0, 2).map(plain),
+      recall: picks.map(function (i) { return phr[i].en; })
+    };
+    // the course terms used on the sheet, explained in one line each (paper has no tap-to-explain)
+    P.terms = glossFind([P.goal, P.why].concat(P.rules, P.sounds.map(function (x) { return x.cue; })).join(" \n "), {})
+      .slice(0, 3).map(function (g) { return { term: g.term, text: g.text }; });
+    return P;
+  }
+
   return {
+    GLOSS: GLOSS, glossFind: glossFind, silent: silent, preflight: preflight, plain: plain,
     parseISO: parseISO, iso: iso, addDays: addDays, daysBetween: daysBetween, dayNumber: dayNumber, dateOfDay: dateOfDay, fmtDate: fmtDate,
     review: review, previewLabel: previewLabel, retrievability: retrievability, ivlDays: ivlDays, newQuota: newQuota,
     gate1: gate1, gate2: gate2, nclcListening: nclcListening, nclcSpeaking: nclcSpeaking, tdates: tdates,
     norm: norm, compare: compare, pauses: pauses, pickNumber: pickNumber, pickPair: pickPair,
-    dayStatus: dayStatus, streak: streak, parseRange: parseRange, catchup: catchup, backupDue: backupDue, mockGuide: mockGuide, speakBand: speakBand, merge3: merge3, assignDeep: assignDeep, stable: stable, FSRS_W: W
+    dayStatus: dayStatus, streak: streak, parseRange: parseRange, catchup: catchup, backupDue: backupDue, mockGuide: mockGuide, mockForms: mockForms, mockPlan: mockPlan, mockLabel: mockLabel, speakBand: speakBand, merge3: merge3, assignDeep: assignDeep, stable: stable, FSRS_W: W
   };
 });

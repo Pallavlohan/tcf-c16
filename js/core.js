@@ -212,7 +212,7 @@
       h("span", { class: "grow" }, h("div", { class: "t", html: title }), sub ? h("div", { class: "s", html: sub }) : null),
       h("span", { class: "chev" }, App.ic("chev")));
   };
-  App.TAGS = { k: ["CARDS", "var(--k)"], s: ["SOLO", "var(--s)"], a: ["AUDIO", "var(--a)"], b: ["GRAMMAR", "var(--b)"], st: ["STORY", "var(--st)"], p: ["PREPLY", "var(--p)"], c: ["CHECK", "var(--c)"] };
+  App.TAGS = { k: ["Cards", "var(--k)"], s: ["Practice", "var(--s)"], a: ["Listen", "var(--a)"], b: ["Grammar", "var(--b)"], st: ["Story", "var(--st)"], p: ["Tutor lesson", "var(--p)"], c: ["Check", "var(--c)"] };
   App.slotTitle = function (s) { return String(s || "").replace(/^(SOLO CHECK|ANKI|AUDIO|BOOK|GRAMMAR|STORY|PREPLY):\s*/, ""); };
 
   // ------------------------------------------------------------------ feedback: toast, haptics, sound effects, confetti
@@ -649,6 +649,7 @@
     try { Rt.fn(scr, r.args, r.q); }
     catch (err) { console.error(err); scr.appendChild(h("div", { class: "box warn" }, "This screen hit an error: " + err.message)); }
     App.a11y(scr);
+    try { App.glossify(scr); } catch (gx) { console.error(gx); }
     $("#backBtn").hidden = stack.length < 2;
     App.curTab = Rt.tab; if (App.paintTabs) App.paintTabs();
     try { history.replaceState(null, "", location.pathname + location.search + "#" + e.p); } catch (x) { /* file: */ }
@@ -665,6 +666,37 @@
     });
     Array.prototype.forEach.call(root.querySelectorAll(".fr:not([lang])"), function (e) { e.setAttribute("lang", "fr"); });
   };
+  // tap-to-explain: the first use of each course term on a screen gets a dotted underline; tap / Enter shows a one-line plain note
+  var GL_SKIP = "button, a, input, textarea, select, label, summary, code, pre, script, style, svg, [lang=fr], .fr, .gterm, .nogl, [contenteditable]";
+  App.glossify = function (root) {
+    if (!L.glossFind || !root) return;
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+      var p = n.parentNode;
+      return n.nodeValue && n.nodeValue.length > 2 && p && p.closest && !p.closest(GL_SKIP) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+    } }), nodes = [], n, seen = {};
+    while ((n = w.nextNode()) && nodes.length < 6000) nodes.push(n);
+    nodes.forEach(function (tn) {
+      var s = tn.nodeValue, hits = L.glossFind(s, seen), last = 0;
+      if (!hits.length) return;
+      var frag = document.createDocumentFragment();
+      hits.forEach(function (g) {
+        if (g.i > last) frag.appendChild(document.createTextNode(s.slice(last, g.i)));
+        frag.appendChild(h("span", { class: "gterm", tabindex: "0", role: "button", "data-gl": String(g.entry), title: g.text, "aria-label": g.term + ": explain" }, g.term));
+        last = g.i + g.len;
+      });
+      if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+      tn.parentNode.replaceChild(frag, tn);
+    });
+  };
+  function glossShow(el) { var g = L.GLOSS[+el.getAttribute("data-gl")]; if (g) App.toast(el.textContent + ": " + g[1], 7000); }
+  document.addEventListener("click", function (e) {
+    var el = e.target && e.target.closest && e.target.closest(".gterm");
+    if (el) { e.preventDefault(); e.stopPropagation(); glossShow(el); }
+  }, true);
+  document.addEventListener("keydown", function (e) {
+    var el = e.target && e.target.classList && e.target.classList.contains("gterm") ? e.target : null;
+    if (el && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); glossShow(el); }
+  }, true);
   if (window.MutationObserver) new MutationObserver(function (ms) {
     ms.forEach(function (m) { var t = m.target; if (t.tagName === "BUTTON" && t.hasAttribute("aria-pressed")) t.setAttribute("aria-pressed", t.classList.contains("on")); });
   }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["class"] });

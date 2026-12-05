@@ -19,21 +19,23 @@
     function row(l, v, t, s, p, act) { rows.push({ l: l, v: v, t: t, s: s, p: p, act: act }); }
     var best = null;
     Object.keys(S.mocks || {}).forEach(function (k) { var m = S.mocks[k]; if (m && m.score != null && (best == null || m.score > best)) best = m.score; });
-    if (best != null) row("Listening · book mocks", "best " + best + " / 699", "NCLC 5 = 369 or more", best >= 369 ? "ok" : "warn", "mocks");
+    if (best != null) row("Listening · book practice tests", "best " + best + " / 699", "NCLC 5 = 369 or more", best >= 369 ? "ok" : "warn", "mocks");
     var fh = (S.studio && S.studio.r && S.studio.r.full) || [], lf = fh[fh.length - 1];
     if (lf) {
       var g = L.mockGuide(lf.by);
-      row("Listening · practice mock", lf.score + " / " + lf.total + " · " + g.t, "Aim: A2 ≥ 80 %, B1 ≥ 60 %", g.k === "margin" || g.k === "line" ? "ok" : g.k === "close" ? "warn" : "bad", "radio?full=1&n=39", "Take another");
-    } else row("Listening", "No practice mock yet", "39 items · 35 min, exam conditions", "none", "radio?full=1&n=39", "Take one");
+      var lab = L.mockLabel(lf), st = g.k === "margin" || g.k === "line" ? "ok" : g.k === "close" ? "warn" : "bad";
+      if (lf.form && !lf.first && st === "ok") st = "warn";   // a repeat can't prove the line: the recordings were heard before
+      row("Listening · in-app practice test", lf.score + " / " + lf.total + (lab ? " · " + lab : "") + " · " + g.t, "Aim: A2 ≥ 80 %, B1 ≥ 60 %", st, "radio?full=1&n=39", "Take another");
+    } else row("Listening", "No practice test yet", "39 items · 35 min, exam conditions", "none", "radio?full=1&n=39", "Take one");
     var sp = (S.speak || []).filter(function (x) { return x.score != null; }), ls = sp[sp.length - 1];
     if (ls) row("Speaking", ls.score + " / 20 last time", "NCLC 5 = 6 or more", ls.score >= 6 ? "ok" : "warn", "speaklog");
-    else row("Speaking", "No score yet", "Score a 12-minute sim", "none", "sim", "Start");
+    else row("Speaking", "No score yet", "Score a 12-minute speaking run", "none", "sim", "Start");
     var cs = App.SRS.counts(), rc = recall7();
     row("Cards", (cs.due ? cs.due + " due now" : "Nothing due") + (rc != null ? " · recall " + Math.round(rc * 100) + " %" : ""), "Recall aim ≈ 87 %",
       rc != null ? (rc >= 0.85 ? "ok" : "warn") : (cs.due ? "warn" : "ok"), cs.due ? "review/due" : "cards", cs.due ? "Review" : null);
     if (raw >= 1 && raw <= 140) {
       var d = App.dayN(), n = App.tasks(d).length, gd = App.gatesDone(d);
-      row("Today", gd + " / " + n + " gates", "Day " + d + " of 140", n && gd >= n ? "ok" : "warn", "today", gd < n ? "Continue" : null);
+      row("Today", gd + " / " + n + " tasks done", "Day " + d + " of 140", n && gd >= n ? "ok" : "warn", "today", gd < n ? "Continue" : null);
     }
     return h("div", { class: "card goalcard" },
       h("h2", null, "Goal · NCLC 5"),
@@ -49,7 +51,7 @@
   // ------------------------------------------------------------------ sidebar (big screens): brand + every section
   var inner = document.querySelector("#tabs .tab-inner");
   var MORE = [["grammar", "Grammar Lab", "school"], ["story", "Story Studio", "book"], ["radio", "Radio C16", "headphones"],
-    ["radio?full=1&n=39", "Practice mock", "trophy"], ["walk", "Phrase walk", "walk"], ["settings", "Settings", "settings"]];
+    ["radio?full=1&n=39", "Practice test", "trophy"], ["walk", "Phrase walk", "walk"], ["settings", "Settings", "settings"]];
   if (inner) {
     inner.insertBefore(h("div", { class: "side-brand more" }, h("b", null, "TCF C16"), h("span", null, "NCLC 5 · 140-day plan")), inner.firstChild);
     inner.appendChild(h("div", { class: "tab-group more", role: "presentation" }, "Studio"));
@@ -72,7 +74,7 @@
         h("div", { class: "small muted" }, "Day " + d + " · " + App.fmt(d, true)),
         h("h3", null, App.strip(App.day(d).title)),
         h("div", { class: "row", style: { gap: "12px", margin: "8px 0 12px" } }, ring,
-          h("div", null, h("b", null, g + " of " + n + " gates"), h("div", { class: "small muted" }, "🔥 " + App.streak() + "-day streak"))),
+          h("div", null, h("b", null, g + " of " + n + " tasks done"), h("div", { class: "small muted" }, "🔥 " + App.streak() + "-day streak"))),
         App.btn("Open today", function () { App.tab("today"); }, "block sm", "today")));
     }
     if (!App.cur || App.cur.name !== "journey") side.appendChild(App.goalCard());   // Journey shows it already
@@ -98,7 +100,7 @@
 
   // ------------------------------------------------------------------ keyboard shortcuts
   var GO = [["t", "today", "Today"], ["c", "cards", "Cards"], ["d", "drills", "Drills"], ["s", "speak", "Speak"], ["j", "journey", "Journey"],
-    ["g", "grammar", "Grammar Lab"], ["y", "story", "Story Studio"], ["r", "radio", "Radio C16"], ["m", "radio?full=1&n=39", "Practice mock"],
+    ["g", "grammar", "Grammar Lab"], ["y", "story", "Story Studio"], ["r", "radio", "Radio C16"], ["m", "radio?full=1&n=39", "Practice test"],
     ["w", "walk", "Phrase walk"], [",", "settings", "Settings"]];
   var BUSY = /^(review|radio|nums|pairs|micro|walk|sim|t1|t2|t3)$/;   // screens that use letter keys themselves
   var gAt = 0;
@@ -112,7 +114,7 @@
     App.sheet(h("div", null, h("h2", null, "Keyboard shortcuts"),
       h("h3", null, "Go to (press g, then the letter)"), GO.map(function (x) { return row(["g", x[0]], x[2]); }),
       h("h3", null, "Cards"), row(["Space"], "flip, then Good"), row(["1", "2", "3", "4"], "Again · Hard · Good · Easy"), row(["R"], "replay"),
-      h("h3", null, "Listening: Radio C16 and the practice mock"), row(["A", "B", "C", "D"], "answer (or 1–4)"), row(["Space"], "play"), row(["Enter"], "start · next item"),
+      h("h3", null, "Listening: Radio C16 and the practice test"), row(["A", "B", "C", "D"], "answer (or 1–4)"), row(["Space"], "play"), row(["Enter"], "start · next item"),
       h("h3", null, "Sound pairs"), row(["←", "→"], "choose (or 1, 2)"), row(["Space"], "replay"), row(["Enter"], "next"),
       h("h3", null, "Anywhere"), row(["?"], "this list"), row(["Esc"], "close a panel"),
       h("p", { class: "small muted" }, "“Go to” keys pause inside a session that uses letters itself (cards, listening, drills, speaking).")));

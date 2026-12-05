@@ -22,7 +22,7 @@
   function inputMode(parts, k) {
     var before = App.strip(parts[k] || ""), after = App.strip(parts[k + 1] || "");
     if (/^(\/|%|=|min\b|s\b|→|times\b)/.test(after)) return "decimal";
-    if (/(Score|score|Reps|Minutes|Tally|tally|Caught|Correct|correct|Clean|pauses|Pauses|Dropped|Done|done|Silent|Questions|Lines|taps|Verbs|#|numbers|heard|Partitives|Stems|written|words|ones|Talk|★|STT|1st|retry|R\d|→|Rise|S\/P|Scores|\/)\s*$/.test(before)) return "decimal";
+    if (/(Score|score|Reps|Minutes|Tally|tally|Caught|Correct|correct|Clean|pauses|Pauses|Dropped|Done|done|Silent|Questions|Lines|taps|Verbs|#|numbers|heard|Partitives|Stems|written|words|ones|Talk|★|STT|Dictation|1st|retry|R\d|→|Rise|S\/P|Scores|\/)\s*$/.test(before)) return "decimal";
     return "text";
   }
   App.writeIns = function (html, values, onInput) {
@@ -59,20 +59,45 @@
     }
     return null;
   }
+  function drillLabel(k, code) { var x = ((C.drills || {})[k] || []).filter(function (i) { return i[0] === code; })[0]; return x ? App.strip(x[1]) : code; }
+  // "Where it is": one plain line from the task's buttons and links
+  function whereLine(r, acts) {
+    var main = acts.filter(function (a) { return a.go && !a.alt && !a.solo; })[0], alt = acts.filter(function (a) { return a.alt; })[0],
+      solo = acts.filter(function (a) { return a.solo; })[0], memo = acts.some(function (a) { return a.memo; }), links = r.links || [], out = [];
+    function b(t) { return "<b>" + App.esc(t) + "</b>"; }
+    if (main) out.push("In this app: tap " + b(main.label) + " below.");
+    if (links.length) out.push((main ? "Also online: " : "Online: ") + links.map(function (l) { return b(l.l); }).join(", ") + " (link at the bottom)." + (alt ? " No internet? Tap " + b(alt.label) + "." : ""));
+    else if (alt) out.push("In this app: tap " + b(alt.label) + " below.");
+    if (solo) out.push((r.tool === "mock" ? "No book? Tap " : "No tutor? Tap ") + b(solo.label) + ".");
+    if (memo) out.push("Record yourself with the " + b("Record") + " button below; recordings stay in Journey → Recordings.");
+    if (!out.length) out.push("No screen needed: just you, out loud (a timer helps).");
+    return out.join(" ");
+  }
+  App.whereLine = whereLine;
+  function inlinePhrases(d, mode) {
+    var D = App.day(d), box = h("div", { class: "phr-inline" },
+      h("div", { class: "small muted" }, mode === "read" ? "Today's phrases. Read them from here; don't play them first." : "Today's phrases (tap ▶ to hear one)"));
+    (D.phr || []).forEach(function (p) {
+      var c = App.cardById(p.card);
+      box.appendChild(h("div", { class: "phrase" }, mode !== "read" && c ? App.playBtn(function (bt) { App.playCard(c, bt, c.v); }, c.v === "ca" ? "ca" : "", "Play") : null,
+        h("div", { class: "grow" }, h("div", { class: "fr", lang: "fr" }, App.strip(p.fr)), h("div", { class: "en" }, App.strip(p.en)))));
+    });
+    return box;
+  }
   App.launchers = function (d, r) {
     var p = r.p || {}, base = { d: d, rid: r.id }, out = [];
     function go(label, ic, path, q) { out.push({ label: label, ic: ic, go: path + qs(Object.assign({}, q || {}, base)) }); }
     switch (r.tool) {
       case "cards":
-        if (/pre-loaded|today's/i.test(r.slot)) go("Play today's cards", "cards", "review/day", { day: d });
+        if (/pre-loaded|ready-made|today's/i.test(r.slot)) go("Play today's cards", "cards", "review/day", { day: d });
         else go("Review due cards", "cards", "review/due");
         break;
       case "cards_new":
         go("Study new cards", "cards", "review/new", { n: p.n });
         if (/[Cc]reate/.test((r.steps || []).join(" "))) go("Add your own card", "plus", "card/add");
         break;
-      case "nums": go("Numbers sprint · " + p.code, "hash", "nums", { code: p.code, count: p.count, target: p.target }); break;
-      case "pairs": go("Sound pairs · " + p.code, "ear", "pairs", { code: p.code, count: p.count, target: p.target }); break;
+      case "nums": go("Numbers sprint · " + drillLabel("numInfo", p.code), "hash", "nums", { code: p.code, count: p.count, target: p.target }); break;
+      case "pairs": go("Sound pairs · " + drillLabel("setInfo", p.code), "ear", "pairs", { code: p.code, count: p.count, target: p.target }); break;
       case "stt": go("Dictation check", "mic", "stt"); break;
       case "retrieve": go("Retrieval chain", "bulb", "retrieve"); break;
       case "micro": go("Micro-dictation (app audio)", "headphones", "micro", { n: p.n }); break;
@@ -87,15 +112,15 @@
       case "sim": go("Full 12-min simulation", "timer", "sim"); break;
       case "f432": go("Shrinking-time drill", "timer", "f432", { durs: (p.durs || [4, 3, 2]).join(",") }); break;
       case "preply": case "preply_prep": case "preply_post": case "preply_hub": go("Preply hub", "school", "preply", { mode: r.tool, k: p.k, script: p.script }); break;
-      case "mock": go(p.n ? "Mock #" + p.n + " · timer + score" : "Timed run + score", "headphones", "mock", { key: App.mockKey(d) }); break;
-      case "mock_score": go("Log the mock score", "trophy", "mock", { key: App.mockKey(d) }); break;
-      case "autopsy": go("Miss grid (autopsy)", "list", "autopsy", { key: lastMockUpTo(d) }); break;
-      case "gate1": go("Gate 1 decision sheet", "flag", "gate1"); break;
-      case "gate2": go("Gate 2 decision sheet", "flag", "gate2"); break;
-      case "tdates": go("T-date worksheet", "today", "tdates"); break;
+      case "mock": go(p.n ? "Practice test #" + p.n + " · timer + score" : "Timed run + score", "headphones", "mock", { key: App.mockKey(d) }); break;
+      case "mock_score": go("Log the practice test score", "trophy", "mock", { key: App.mockKey(d) }); break;
+      case "autopsy": go("Miss grid", "list", "autopsy", { key: lastMockUpTo(d) }); break;
+      case "gate1": go("Booking decision sheet", "flag", "gate1"); break;
+      case "gate2": go("Final decision sheet", "flag", "gate2"); break;
+      case "tdates": go("Exam dates worksheet", "today", "tdates"); break;
       case "audit": go("Bi-weekly audit", "gauge", "audit", { w: App.day(d).w }); break;
       case "errors": go("Error log", "warn", "errors"); break;
-      case "surgery": go("Q15–29 surgery", "target", "surgery"); break;
+      case "surgery": go("Questions 15–29 practice", "target", "surgery"); break;
       case "lexicon": go("Canadian lexicon cards", "cards", "lexicon"); break;
       case "traps": go("Trap decoder", "book", "guide/g13"); break;
       case "exam": go("Exam-day checklist", "flag", "exam"); break;
@@ -103,6 +128,8 @@
       case "story": go("Open the Story Studio", "headphones", "story", { n: p.story, sec: p.sec, mode: p.mode }); break;
       case "listen": offline(p); break;
     }
+    if (p.solo) out.push({ solo: true, ic: "chat", label: p.soloLabel || "Practise alone (no tutor)", go: p.solo + qs(base) });
+    if (p.free) out.push({ solo: true, ic: "headphones", label: "In-app practice test", go: "radio" + qs({ full: 1, n: 39 }) });
     // outside-audio rows keep their link and get an offline stand-in (Radio C16, Story Studio audio or the phrase walk)
     function offline(p) {
       var keep = p.stand || p.smode === "check" || p.lesson ? base : { d: d };
@@ -129,38 +156,41 @@
     var openSet = App.ui.open[d] || (App.ui.open[d] = {});
     var acts = App.launchers(d, r);
     var el = h("div", { class: "task" + (st.gate ? " done" : "") + (openSet[r.id] ? " open" : ""), style: "--tagc:" + tag[1], id: "task-" + r.id });
-    var check = h("button", { class: "check" + (st.gate ? " on" : ""), "aria-label": "Mark this task's gate as passed" }, App.ic("check"));
+    var check = h("button", { class: "check" + (st.gate ? " on" : ""), "aria-label": "Mark this task done" }, App.ic("check"));
     var meta = h("div", { class: "task-meta" }, h("span", { class: "tag" }, tag[0]), h("span", { class: "time" }, r.t));
     if (acts.length && acts[0].go && !acts[0].alt) meta.appendChild(h("span", { class: "pill brand", style: { padding: "1px 7px", fontSize: "12px" } }, App.ic("bolt", "tiny-ic"), "in app"));
     else if (acts.some(function (a) { return a.alt; })) meta.appendChild(h("span", { class: "pill", style: { padding: "1px 7px", fontSize: "12px" } }, "offline option"));
     var head = h("div", { class: "task-head" }, check, h("div", { class: "grow" }, h("div", { class: "task-title", html: App.slotTitle(r.slot) }), meta), h("span", { class: "chev" }, App.ic("chev")));
-    var gb = h("div", { class: "gatebox" + (st.gate ? " on" : "") }, h("span", { class: "check" + (st.gate ? " on" : ""), style: { width: "26px", height: "26px" } }, App.ic("check")), h("div", { class: "t", html: "<b>Gate:</b> " + (r.gate || "done") }));
+    var gb = h("div", { class: "gatebox" + (st.gate ? " on" : "") }, h("span", { class: "check" + (st.gate ? " on" : ""), style: { width: "26px", height: "26px" } }, App.ic("check")), h("div", { class: "t", html: "<b>Done when:</b> " + (r.gate || "done") }));
     function setGate(on) {
       var s = App.rs(d, r.id); s.gate = on;
       [check, gb.firstChild].forEach(function (c) { c.classList.toggle("on", on); });
       gb.classList.toggle("on", on); el.classList.toggle("done", on);
       if (on) { if (!s.xp) { s.xp = 1; App.addXP(10); } App.buzz(15); App.sfx("ok"); }
-      App.save(); if (on) App.checkDayDone(d); if (onChange) onChange();
+      App.save(); if (on) App.checkDayDone(d); if (onChange) onChange(el);
     }
     check.addEventListener("click", function (e) { e.stopPropagation(); setGate(!App.rs(d, r.id).gate); });
     gb.addEventListener("click", function () { setGate(!App.rs(d, r.id).gate); });
     var body = h("div", { class: "task-body", hidden: !openSet[r.id] });
     head.addEventListener("click", function () { openSet[r.id] = !openSet[r.id]; body.hidden = !openSet[r.id]; el.classList.toggle("open", !!openSet[r.id]); });
+    body.appendChild(h("div", { class: "where", html: "<b>Where:</b> " + whereLine(r, acts) }));
+    if (r.phr) body.appendChild(inlinePhrases(d, r.phr));
     // steps with tick boxes
+    body.appendChild(h("div", { class: "lbl" }, "What to do"));
     var ul = h("ul", { class: "steps" });
     (r.steps || []).forEach(function (s, i) {
       var on = !!st.s[i], mc = h("button", { class: "mini-check" + (on ? " on" : ""), "aria-label": "Step done" }, App.ic("check"));
       var li = h("li", { class: on ? "on" : "" }, mc, h("span", { html: s }));
       li.addEventListener("click", function () {
-        var x = App.rs(d, r.id); x.s[i] = !x.s[i]; mc.classList.toggle("on", x.s[i]); li.classList.toggle("on", x.s[i]); App.save(); App.buzz(8);
+        var x = App.rs(d, r.id); x.s[i] = !x.s[i]; mc.classList.toggle("on", x.s[i]); li.classList.toggle("on", x.s[i]); App.save(); App.buzz(8); if (onChange) onChange(el);
       });
       App.wireClips(li);
       ul.appendChild(li);
     });
     body.appendChild(ul);
     if (r.note) body.appendChild(h("div", { class: "note", html: r.note }));
-    if (r.focusText || r.focus) body.appendChild(h("div", { class: "focus-line", html: r.focusText || r.focus }));
-    if (r.w && App.hasBlanks(r.w)) body.appendChild(App.writeIns(r.w, st.w || [], function (k, v) { App.rs(d, r.id).w[k] = v; App.save(); }));
+    if (r.focusText || r.focus) body.appendChild(h("div", { class: "focus-line" }, h("b", null, "Today's focus line for the tutor chat: "), h("span", { html: r.focusText || r.focus })));
+    if (r.w && App.hasBlanks(r.w)) body.appendChild(App.writeIns(r.w, st.w || [], function (k, v) { App.rs(d, r.id).w[k] = v; App.save(); if (onChange) onChange(el); }));
     else if (r.w) body.appendChild(h("div", { class: "note", html: r.w }));
     body.appendChild(gb);
     var actions = h("div", { class: "task-actions" });
@@ -170,7 +200,7 @@
     if (r.hi) {
       var mins = r.hi;
       actions.appendChild(App.btn(mins + "-min timer", function () {
-        App.timer.start(mins * 60, App.strip(App.slotTitle(r.slot)).slice(0, 40), { keep: true, onDone: function () { App.toast("Time: " + App.strip(App.slotTitle(r.slot)).slice(0, 50) + " · tick the gate if it passed", 4000); } });
+        App.timer.start(mins * 60, App.strip(App.slotTitle(r.slot)).slice(0, 40), { keep: true, onDone: function () { App.toast("Time: " + App.strip(App.slotTitle(r.slot)).slice(0, 50) + " · tick the task if it passed", 4000); } });
         App.toast("Timer started · " + mins + " min");
       }, "ghost", "timer"));
     }
@@ -183,8 +213,10 @@
   }
 
   // ------------------------------------------------------------------ sections
+  var CHIP = { Budget: "Time today", Preply: "Tutor", Breaks: "Focus timer", Mock: "Practice test" };
+  var PHASE = { "Core Acquisition": "Building the basics", "TCF Conditioning": "Exam practice", "Final Taper": "Last week: rest and review" };
   function chipsEl(D) {
-    return h("div", { class: "chips" }, D.chips.map(function (c) { return h("span", { class: "kv", html: "<b>" + App.esc(c[0]) + "</b>" + c[1] }); }));
+    return h("div", { class: "chips" }, D.chips.map(function (c) { return h("span", { class: "kv", html: "<b>" + App.esc(CHIP[c[0]] || c[0]) + "</b>" + c[1] }); }));
   }
   function checklist(items, get, set) {
     var ul = h("ul", { class: "steps" });
@@ -231,7 +263,7 @@
   function weekProof(w, W) {
     var ws = App.S.weeks[w] || (App.S.weeks[w] = { proof: [], pw: {} });
     ws.pw = ws.pw || {}; ws.proof = ws.proof || [];
-    var box = h("div", { class: "card" }, h("h2", null, "Week " + w + " Proof Gate"), h("p", { class: "small muted" }, "All must pass. Tick each line when it does."));
+    var box = h("div", { class: "card" }, h("h2", null, "Week " + w + " test"), h("p", { class: "small muted" }, "All must pass. Tick each line when it does."));
     W.proof.forEach(function (p, i) {
       var txt = p.replace(/\s*☐\s*/g, " ").trim(), on = !!ws.proof[i];
       var mc = h("button", { class: "mini-check" + (on ? " on" : "") }, App.ic("check"));
@@ -240,7 +272,7 @@
       if (App.hasBlanks(txt)) right.appendChild(App.writeIns(txt, ws.pw[i] || [], function (k, v) { (ws.pw[i] = ws.pw[i] || [])[k] = v; App.save(); }));
       else right.appendChild(h("div", { html: txt, style: { fontSize: "14.5px" } }));
       row.appendChild(right);
-      mc.addEventListener("click", function () { ws.proof[i] = !ws.proof[i]; mc.classList.toggle("on", ws.proof[i]); App.save(); App.buzz(10); if (ws.proof.filter(Boolean).length === W.proof.length) { App.confetti(); App.toast("Proof Gate passed · Week " + w); } });
+      mc.addEventListener("click", function () { ws.proof[i] = !ws.proof[i]; mc.classList.toggle("on", ws.proof[i]); App.save(); App.buzz(10); if (ws.proof.filter(Boolean).length === W.proof.length) { App.confetti(); App.toast("Week test passed · Week " + w); } });
       box.appendChild(row);
     });
     if (W.adaptive) box.appendChild(App.btn("Adaptive rule for next week", function () { App.go("audit" + qs({ w: w })); }, "ghost sm block", "gauge"));
@@ -251,9 +283,9 @@
     D.extras.forEach(function (x) {
       if (x === "proof") out.push(weekProof(D.w, App.week(D.w)));
       else if (x === "preply_log") out.push(App.li("school", "Preply session log", "Script, 5 corrections, the coach's #1 fix", function () { App.go("preply" + qs({ d: d })); }, "var(--p)"));
-      else if (x === "missgrid") out.push(App.li("list", "Mock miss grid", "Q# · band · cause · trap type", function () { App.go("autopsy" + qs({ d: d, key: lastMockUpTo(d) })); }, "var(--c)"));
-      else if (x === "gate1") out.push(App.li("flag", "Gate 1 decision sheet", "HOLD · BOOK NOW · BOOK LATER", function () { App.go("gate1" + qs({ d: d })); }, "var(--bad)"));
-      else if (x === "gate2") out.push(App.li("flag", "Gate 2 decision sheet", "GO · TRANSFER · CONDITIONAL GO", function () { App.go("gate2" + qs({ d: d })); }, "var(--bad)"));
+      else if (x === "missgrid") out.push(App.li("list", "Practice-test miss grid", "question number · part · why · trap type", function () { App.go("autopsy" + qs({ d: d, key: lastMockUpTo(d) })); }, "var(--c)"));
+      else if (x === "gate1") out.push(App.li("flag", "Booking decision sheet", "HOLD · BOOK NOW · BOOK LATER", function () { App.go("gate1" + qs({ d: d })); }, "var(--bad)"));
+      else if (x === "gate2") out.push(App.li("flag", "Final decision sheet", "GO · TRANSFER · CONDITIONAL GO", function () { App.go("gate2" + qs({ d: d })); }, "var(--bad)"));
       else if (x === "audit20") out.push(App.li("gauge", "Speaking audit /20", "Log the tutor's strict score + task levels", function () { App.go("speaklog" + qs({ d: d, add: 1 })); }, "var(--s)"));
       else if (x === "exam") out.push(App.li("flag", "Exam-day checklist", "Tick the night before + the morning of", function () { App.go("exam" + qs({ d: d })); }, "var(--bad)"));
     });
@@ -278,6 +310,90 @@
     void got;
     return card;
   }
+  // ------------------------------------------------------------------ 1-page Pre-Flight sheet: read once before the tasks, folds away once they start, prints to 1 page
+  function dayStarted(d) {
+    var rows = (App.S.days[d] || {}).rows || {}, skip = {};
+    App.day(d).rows.forEach(function (r) { if (r.first) skip[r.id] = 1; });   // the cold "before" recording comes before the sheet
+    return Object.keys(rows).some(function (k) {
+      if (skip[k]) return false;
+      var r = rows[k] || {}, w = r.w || {};
+      return r.gate || (r.s || []).some(Boolean) || Object.keys(w).some(function (i) { return w[i] != null && String(w[i]).trim() !== ""; });
+    });
+  }
+  function marksEl(marks) { return h("span", { class: "fr", lang: "fr" }, marks.map(function (m) { return m[1] ? h("span", { class: "sl" }, m[0]) : m[0]; })); }
+  function sheetEl(P, notes, paper) {
+    return h("div", { class: "pf-sheet" },
+      h("div", { class: "pf-b" }, h("h4", null, "1 · Today's goal"), h("p", { class: "pf-goal" }, P.goal), P.why ? h("p", { class: "pf-why" }, "Why it matters for C16: " + P.why) : null),
+      h("div", { class: "pf-b" }, h("h4", null, "2 · Sound box"), h("p", { class: "pf-key" }, "Grey letters are silent: don't say them."),
+        h("ul", { class: "pf-snd" }, P.sounds.map(function (x) { return h("li", null, marksEl(x.marks), x.cue ? h("span", { class: "pf-cue" }, " → " + x.cue) : null); }))),
+      h("div", { class: "pf-b" }, h("h4", null, "3 · Phrases to own"),
+        h("table", { class: "pf-t" }, h("tbody", null, P.chunks.map(function (c) { return h("tr", null, h("td", null, c.en), h("td", { class: "fr", lang: "fr" }, c.fr)); })))),
+      h("div", { class: "pf-b" }, h("h4", null, P.rules.length > 1 ? "4 · Two rules" : "4 · One rule"), h("ul", { class: "pf-rules" }, P.rules.map(function (r) { return h("li", null, r); }))),
+      h("div", { class: "pf-b" }, h("h4", null, "5 · Close the notes. Say these in French, aloud"), h("ol", { class: "pf-say" }, P.recall.map(function (r) { return h("li", null, "“" + r + "”"); }))),
+      P.terms.length ? h("div", { class: "pf-terms" }, P.terms.map(function (t) { return h("div", null, h("b", null, t.term), ": " + t.text); })) : null,
+      notes ? h("div", { class: "pf-b pf-mine" }, h("h4", null, "My notes"), h("p", { class: "pf-notes" }, notes))
+        : paper ? h("div", { class: "pf-b pf-mine" }, h("h4", null, "My notes"), [1, 2, 3, 4].map(function () { return h("div", { class: "pf-line" }); })) : null);
+  }
+  App.printSheet = function (d) {
+    var D = App.day(d), lg = (App.S.days[d] || {}).log || {}, old = document.getElementById("psheet");
+    if (old) old.remove();
+    var note = App.S.set.pfNotes ? String(lg.note || "").trim() : "";
+    if (note.length > 600) note = note.slice(0, 600) + "…";
+    var page = h("div", { id: "psheet", class: "nogl" },
+      h("div", { class: "pf-head" }, h("b", null, "C16 · Today on 1 page · Day " + d + " of 140"), h("span", null, App.strip(D.title) + " · " + L.fmtDate(App.dateOf(d), true))),
+      sheetEl(L.preflight(D), note, true));
+    document.body.appendChild(page); document.body.classList.add("print-sheet");
+    function done() { document.body.classList.remove("print-sheet"); page.remove(); window.removeEventListener("afterprint", done); }
+    window.addEventListener("afterprint", done);
+    window.print();
+  };
+  function saveNote(d, src) {   // the sheet's notes box and the Day log's note box are the same note
+    var x = App.ds(d); x.log = Object.assign(x.log || {}, { note: src.value }); App.save();
+    Array.prototype.forEach.call(document.querySelectorAll("textarea.daynote"), function (t) { if (t !== src && t.getAttribute("data-d") === String(d)) t.value = src.value; });
+  }
+  function preflightCard(d, D) {
+    var unlocked = false, det = h("details", { class: "card preflight", id: "preflight" });
+    var first = D.rows.filter(function (r) { return r.first; })[0];
+    function firstOpen() { var s = first && App.S.days[d] && App.S.days[d].rows[first.id]; return !!first && !(s && s.gate); }
+    det.open = !dayStarted(d) && !firstOpen();
+    var state = h("span", { class: "pf-state" });
+    function label() {
+      state.textContent = firstOpen() ? "Wait: do the first task below before this sheet (your “before” recording, with no practice). Then read it."
+        : dayStarted(d) ? "Your tasks have started: work from memory now." : "Read it once (3 min), then start the tasks.";
+    }
+    label();
+    var sum = h("summary", null, h("b", null, "Today on 1 page"), state);
+    sum.addEventListener("click", function (e) {
+      if (!det.open && firstOpen() && !unlocked) { e.preventDefault(); App.confirm("Do the “before” recording first?", "It should capture how you sound with no practice. Reading the sheet first spoils it.", "Open anyway").then(function (ok) { if (ok) { unlocked = true; det.open = true; } }); return; }
+      if (det.open || unlocked || !dayStarted(d)) return;
+      e.preventDefault();
+      App.confirm("Open the sheet again?", "Today's tasks have started. Try from memory first: peeking now makes the practice weaker.", "Open anyway")
+        .then(function (ok) { if (ok) { unlocked = true; det.open = true; } });
+    });
+    det.appendChild(sum);
+    det.appendChild(sheetEl(L.preflight(D), ""));
+    var lg = (App.S.days[d] || {}).log || {};
+    var ta = h("textarea", { class: "input daynote", rows: 3, "data-d": String(d), placeholder: "My notes for Day " + d + " (same note as the Day log at the bottom)", "aria-label": "My notes for Day " + d });
+    ta.value = lg.note || "";
+    ta.addEventListener("input", function () { saveNote(d, ta); });
+    var inc = h("input", { type: "checkbox", id: "pfinc" }); inc.checked = !!App.S.set.pfNotes;
+    inc.addEventListener("change", function () { App.S.set.pfNotes = inc.checked; App.save(); });
+    det.appendChild(h("div", { class: "pf-tools" },
+      h("label", { class: "field" }, h("span", null, "My notes"), ta),
+      App.native ? null : h("div", { class: "row", style: { gap: "10px", flexWrap: "wrap", alignItems: "center" } },
+        App.btn("Print / Save 1-page PDF", function () { App.printSheet(d); }, "sm", "download"),
+        h("label", { class: "small", for: "pfinc", style: { display: "flex", gap: "6px", alignItems: "center" } }, inc, "Print my notes too"))));
+    det.fold = function (anchor) {   // a task changed on this screen: fold once, keeping that task still under the finger
+      label();
+      if (first && !firstOpen() && !dayStarted(d) && !det.open) { det.open = true; return; }   // "before" recording done: now read the sheet
+      if (!det.open || unlocked || !dayStarted(d)) return;
+      var v = document.getElementById("view"), y0 = anchor ? anchor.getBoundingClientRect().top : 0;
+      det.open = false;
+      if (v && anchor) v.scrollTop += anchor.getBoundingClientRect().top - y0;   // 0 where the browser already anchored the scroll
+    };
+    return det;
+  }
+
   function recallCard(d, D) {
     var s = App.S.days[d] || {};
     var mc = h("button", { class: "mini-check" + (s.recall ? " on" : "") }, App.ic("check"));
@@ -290,15 +406,15 @@
   function logCard(d) {
     var s = App.S.days[d] || {}, lg = s.log || {};
     var mins = h("input", { class: "input", type: "number", inputmode: "numeric", placeholder: "minutes", value: lg.mins || "" });
-    var note = h("textarea", { class: "input", placeholder: "What worked, what to fix tomorrow…" }); note.value = lg.note || "";
+    var note = h("textarea", { class: "input daynote", "data-d": String(d), placeholder: "What worked, what to fix tomorrow…" }); note.value = lg.note || "";
     var seg = h("div", { class: "seg" });
     ["😫", "😕", "🙂", "😀", "🔥"].forEach(function (e, i) {
       var b = h("button", { class: lg.energy === i + 1 ? "on" : "" }, e);
       b.onclick = function () { App.ds(d).log = Object.assign(App.ds(d).log || {}, { energy: i + 1 }); Array.prototype.forEach.call(seg.children, function (x) { x.classList.remove("on"); }); b.classList.add("on"); App.save(); };
       seg.appendChild(b);
     });
-    function upd() { var x = App.ds(d); x.log = Object.assign(x.log || {}, { mins: +mins.value || 0, note: note.value }); App.save(); }
-    mins.addEventListener("input", upd); note.addEventListener("input", upd);
+    function upd() { var x = App.ds(d); x.log = Object.assign(x.log || {}, { mins: +mins.value || 0 }); App.save(); }
+    mins.addEventListener("input", upd); note.addEventListener("input", function () { saveNote(d, note); });
     return h("div", { class: "card" }, h("h2", null, "Day log"), h("label", { class: "field" }, h("span", null, "Active minutes today"), mins),
       h("label", { class: "field" }, h("span", null, "Energy"), seg), h("label", { class: "field" }, h("span", null, "Note"), note));
   }
@@ -325,7 +441,7 @@
       }
     }
     App.sheet(h("div", null, h("h2", null, "Jump to a day"),
-      h("div", { class: "legend" }, h("span", null, h("i", { style: { background: "var(--ok)" } }), "all gates"), h("span", null, h("i", { style: { background: "var(--accent)" } }), "minimum"), h("span", null, h("i", { style: { background: "color-mix(in srgb, var(--ok) 35%, var(--surface2))" } }), "started"), h("span", null, h("i", { style: { background: "var(--bad)", borderRadius: "50%", width: "8px", height: "8px" } }), "gate / mock")),
+      h("div", { class: "legend" }, h("span", null, h("i", { style: { background: "var(--ok)" } }), "all done"), h("span", null, h("i", { style: { background: "var(--accent)" } }), "minimum"), h("span", null, h("i", { style: { background: "color-mix(in srgb, var(--ok) 35%, var(--surface2))" } }), "started"), h("span", null, h("i", { style: { background: "var(--bad)", borderRadius: "50%", width: "8px", height: "8px" } }), "decision / practice test")),
       grid,
       h("div", { class: "btns" }, h("button", { class: "btn ghost", onclick: function () { App.closeSheet(); App.go("weeks"); } }, "All 20 weeks"))));
   };
@@ -380,6 +496,21 @@
     var ring = App.ring(0, "");
     function updRing() { var n = App.tasks(d).length, g = App.gatesDone(d); ring.set(n ? g / n : 0, g + "/" + n); }
     updRing();
+    // one big obvious next step: opens the first unfinished task and scrolls to it
+    var startSub = h("span", { class: "sub" });
+    var startBtn = h("button", { class: "start-btn", onclick: function () {
+      var t = nextTask();
+      if (!t) { App.toast("All tasks done today 🎉"); return; }
+      if (!t.classList.contains("open")) t.querySelector(".task-head").click();
+      t.scrollIntoView({ behavior: "smooth", block: "start" });
+    } }, App.ic("play"), h("span", { class: "lbl" }, h("b", null, "Start next task"), startSub));
+    function nextTask() { return Array.prototype.filter.call(document.querySelectorAll(".task"), function (e) { return !e.classList.contains("done"); })[0]; }
+    function updNext() {
+      var t = nextTask(), ttl = t && t.querySelector(".task-title");
+      startSub.textContent = t ? (ttl ? ttl.textContent : "") : "All done for today ✓";
+      startBtn.classList.toggle("all-done", !t);
+      startBtn.firstChild.replaceWith(App.ic(t ? "play" : "check"));
+    }
     var nav = h("div", { class: "daynav" },
       d > 1 ? h("button", { class: "chip-btn", onclick: function () { App.go("day/" + (d - 1), true); } }, App.ic("chevl"), "Day " + (d - 1)) : null,
       h("button", { class: "chip-btn", onclick: function () { App.go("week/" + D.w); } }, "Week " + D.w),
@@ -387,26 +518,29 @@
       !isToday && raw >= 1 && raw <= 140 && d !== raw ? h("button", { class: "chip-btn", onclick: function () { App.tab("today"); } }, "Today") : null);
     var when = d === raw ? "Today · " : d === raw - 1 ? "Yesterday · " : d === raw + 1 ? "Tomorrow · " : "";
     scr.appendChild(h("div", { class: "hero" },
-      h("div", { class: "ring-wrap" }, ring, h("div", { class: "ring-sub" }, "gates")),
+      h("div", { class: "ring-wrap" }, ring, h("div", { class: "ring-sub" }, "done")),
       h("div", { class: "hero-text" },
-        h("div", { class: "eyebrow" }, "Day " + d + " of 140 · Week " + D.w + " · " + (D.type === "O" ? "O-Day" : "W-Day")),
+        h("div", { class: "eyebrow" }, "Day " + d + " of 140 · Week " + D.w + " · " + (D.type === "O" ? "day-off plan (longer)" : "workday plan (shorter)")),
         h("h1", { html: D.title }),
-        h("div", { class: "meta" }, when + L.fmtDate(App.dateOf(d), true) + " · " + D.phaseName),
-        h("div", { class: "meta", html: "Target " + D.target + " · " + D.hook })),
-      nav));
+        h("div", { class: "meta" }, when + L.fmtDate(App.dateOf(d), true) + " · " + (PHASE[D.phaseName] || D.phaseName)),
+        h("div", { class: "meta", html: "Level goal: " + D.target + " · " + D.hook })),
+      nav, startBtn));
+    if (D.goal) scr.appendChild(h("div", { class: "goal-line" }, h("div", { class: "g" }, h("b", null, "Today: "), D.goal.skill), h("div", { class: "small muted" }, "Why it matters for C16: " + D.goal.why)));
     // quick actions
     var due = App.SRS ? App.SRS.counts() : { due: 0, newLeft: 0 };
     var br = breaksOf(D);
     scr.appendChild(h("div", { class: "quick" },
       h("button", { class: "qa" + (due.due + due.newLeft ? " on" : ""), onclick: function () { App.go(due.due ? "review/due" : "review/new"); } }, App.ic("cards"), h("span", { class: "n" }, String(due.due + due.newLeft)), due.due ? "cards to study" : "new cards"),
       h("button", { class: "qa", onclick: function () { App.pomodoro(br[0], br[1]); } }, App.ic("timer"), h("span", { class: "n" }, br[0] + "/" + br[1]), "focus timer"),
-      h("button", { class: "qa", onclick: function () { var e = document.getElementById("emergency"); if (e) e.scrollIntoView({ behavior: "smooth" }); } }, App.ic("bolt"), h("span", { class: "n" }, "35′"), "bad day?")));
-    scr.appendChild(chipsEl(D));
+      h("button", { class: "qa", onclick: function () { var e = document.getElementById("emergency"); if (e) e.scrollIntoView({ behavior: "smooth" }); } }, App.ic("bolt"), h("span", { class: "n" }, "35 min"), "bad day?")));
+    scr.appendChild(h("details", { class: "day-details" }, h("summary", null, "Today's details", h("span", { class: "muted small" }, " · time, cards, tutor")), chipsEl(D)));
     if (isToday) { [catchupCard(d), backupCard()].forEach(function (c) { if (c) scr.appendChild(c); }); }
     // why + probe
-    var why = h("div", { class: "box info" }, h("h3", null, "Morning probe (2 min)"), h("div", { html: D.probe }),
-      h("details", { style: { marginTop: "8px" } }, h("summary", { style: { fontWeight: 700, cursor: "pointer" } }, "Why today works"), h("p", { class: "small", html: D.why }), D.tier ? h("p", { class: "tiny muted", html: D.tier }) : null));
+    var why = h("div", { class: "box info" }, h("h3", null, "Warm-up question (2 min)"), h("div", { html: D.probe }),
+      h("details", { style: { marginTop: "8px" } }, h("summary", { style: { fontWeight: 700, cursor: "pointer" } }, "Why today works"), h("p", { class: "small", html: D.why }), D.tier ? h("p", { class: "tiny muted", html: "Based on: " + D.tier }) : null));
     scr.appendChild(why);
+    var pf = preflightCard(d, D);
+    scr.appendChild(pf);
     if (D.setup && D.setup.length) {
       var s = App.S.days[d] || {};
       scr.appendChild(h("div", { class: "card" }, h("h2", null, "Before you start"),
@@ -416,12 +550,13 @@
     // blocks + tasks
     D.rows.forEach(function (r) {
       if (r.block) scr.appendChild(h("div", { class: "block-title", html: r.block }));
-      else scr.appendChild(taskEl(d, r, updRing));
+      else scr.appendChild(taskEl(d, r, function (el) { updRing(); pf.fold(el); setTimeout(updNext, 0); }));
     });
+    updNext();
     // phrases
-    scr.appendChild(h("div", { class: "sec-title" }, "Must-Nail phrases", h("small", null, D.phr.length + " cards · tap ▶ for 🇫🇷 / 🇨🇦")));
+    scr.appendChild(h("div", { class: "sec-title" }, "Today's phrases", h("small", null, D.phr.length + " cards · tap ▶ for 🇫🇷 / 🇨🇦")));
     scr.appendChild(phrasesCard(d, D));
-    if (D.spot && D.spot.length) scr.appendChild(h("div", { class: "card" }, h("h2", { html: D.spotTitle || "Spotlight" }), h("ul", { style: { paddingLeft: "18px", margin: 0 } }, D.spot.map(function (x) { return h("li", { html: x, style: { margin: "6px 0", fontSize: "14.5px" } }); }))));
+    if (D.spot && D.spot.length) scr.appendChild(h("div", { class: "card" }, h("h2", { html: D.spotTitle || "Watch out for these" }), h("ul", { style: { paddingLeft: "18px", margin: 0 } }, D.spot.map(function (x) { return h("li", { html: x, style: { margin: "6px 0", fontSize: "14.5px" } }); }))));
     var ex = extrasEl(d, D); if (ex) scr.appendChild(ex);
     scr.appendChild(recallCard(d, D));
     scr.appendChild(emCard(d, D));
@@ -438,9 +573,9 @@
       h("h1", null, n === 1 ? "Day 1 starts tomorrow" : "Day 1 starts in " + n + " days"),
       h("div", { class: "meta" }, "Day 1 = " + L.fmtDate(App.dateOf(1), true) + " · exam day (Day 140) = " + L.fmtDate(App.dateOf(140), true)))));
     scr.appendChild(h("div", { class: "list" },
-      App.li("settings", "Pre-Flight setup (45–60 min)", "Do this once before Day 1", function () { App.go("guide/g5"); }, "var(--accent)"),
+      App.li("settings", "First-time setup (45–60 min)", "Do this once before Day 1", function () { App.go("guide/g5"); }, "var(--accent)"),
       App.li("today", "Preview Day 1", "Sound Before Spelling", function () { App.go("day/1"); }),
-      App.li("book", "How to use this course", "Day types, budgets, gates", function () { App.go("guide/g0"); }),
+      App.li("book", "How to use this course", "Day types, daily time, how a task counts as done", function () { App.go("guide/g0"); }),
       App.li("edit", "Change the Day 1 date", "Settings → Day 1", function () { App.go("settings"); })));
   }
   function renderAfter(scr) {
@@ -450,8 +585,8 @@
       h("h1", null, "The 140 days are done"),
       h("div", { class: "meta" }, "Results arrive about 14 days after the exam. Keep 15 min of French audio daily until then."))));
     scr.appendChild(h("div", { class: "list" },
-      App.li("today", "Results + retake dates", "T-date worksheet", function () { App.go("tdates"); }),
-      App.li("route", "Your journey", "Streak, mocks, speaking scores", function () { App.tab("journey"); }),
+      App.li("today", "Results + retake dates", "Exam date planner", function () { App.go("tdates"); }),
+      App.li("route", "Your journey", "Streak, practice tests, speaking scores", function () { App.tab("journey"); }),
       App.li("today", "Open Day 140", "Exam day", function () { App.go("day/140"); })));
   }
 
@@ -475,21 +610,21 @@
     var ring = App.ring(full / 7, full + "/7");
     scr.appendChild(h("div", { class: "hero" },
       h("div", { class: "ring-wrap" }, ring, h("div", { class: "ring-sub" }, "days")),
-      h("div", { class: "hero-text" }, h("div", { class: "eyebrow" }, "Week " + w + " · Phase " + W.phase + " · " + L.fmtDate(App.dateOf(days[0])) + " – " + L.fmtDate(App.dateOf(days[6]))),
+      h("div", { class: "hero-text" }, h("div", { class: "eyebrow" }, "Week " + w + " · " + (["", "Building the basics", "Exam practice", "Last week"][W.phase] || "") + " · " + L.fmtDate(App.dateOf(days[0])) + " – " + L.fmtDate(App.dateOf(days[6]))),
         h("h1", { html: W.title }), h("div", { class: "meta" }, "Target " + W.target + " · " + W.hours + " h this week")),
       h("div", { class: "daynav" }, w > 1 ? h("button", { class: "chip-btn", onclick: function () { App.go("week/" + (w - 1), true); } }, App.ic("chevl"), "Week " + (w - 1)) : null,
         w < 20 ? h("button", { class: "chip-btn", onclick: function () { App.go("week/" + (w + 1), true); } }, "Week " + (w + 1), App.ic("chev")) : null)));
     scr.appendChild(h("div", { class: "box info" }, h("h3", null, "Mission"), h("div", { html: W.mission })));
     scr.appendChild(h("div", { class: "chips" },
-      [["Hours", W.hoursTxt], ["New cards/day", W.ankiNew], ["Cards so far", W.cumAnki], ["Reviews/day", "~" + W.dueMin + " min"], ["Strands", W.strands], ["Breaks", W.breaks], ["Preply", W.preply]].map(function (c) { return h("span", { class: "kv", html: "<b>" + c[0] + "</b>" + c[1] }); })));
+      [["Hours", W.hoursTxt], ["New cards/day", W.ankiNew], ["Cards so far", W.cumAnki], ["Reviews/day", "~" + W.dueMin + " min"], ["Time split", W.strands], ["Breaks", W.breaks], ["Preply", W.preply]].map(function (c) { return h("span", { class: "kv", html: "<b>" + c[0] + "</b>" + c[1] }); })));
     scr.appendChild(h("div", { class: "sec-title" }, "Day by day"));
     scr.appendChild(h("div", { class: "list" }, W.themes.map(function (t) {
       var st = App.dayStatus(t.d), col = st === "full" ? "var(--ok)" : st === "min" ? "var(--accent)" : st === "part" ? "var(--a)" : "var(--muted)";
-      return App.li(st === "full" ? "check" : "today", "Day " + t.d + " · " + (t.t === "O" ? "O-Day" : "W-Day") + (t.d === App.dayRaw() ? " · today" : ""), t.x, function () { App.go("day/" + t.d); }, col);
+      return App.li(st === "full" ? "check" : "today", "Day " + t.d + " · " + (t.t === "O" ? "day off" : "workday") + (t.d === App.dayRaw() ? " · today" : ""), t.x, function () { App.go("day/" + t.d); }, col);
     })));
     scr.appendChild(h("div", { class: "sec-title" }, "Locked weekly components"));
     scr.appendChild(h("div", { class: "card" }, W.comp.map(function (c) { return h("div", { style: { padding: "7px 0", borderBottom: "1px solid var(--line)" } }, h("div", { style: { fontWeight: 800, fontSize: "13.5px", color: "var(--brand)" } }, c[0]), h("div", { class: "small", html: c[1] })); })));
-    scr.appendChild(h("div", { class: "sec-title" }, "Proof Gate · Day " + W.proofDay));
+    scr.appendChild(h("div", { class: "sec-title" }, "Week test · Day " + W.proofDay));
     scr.appendChild(weekProof(w, W));
   });
   App.route("weeks", "today", function (scr) {
@@ -497,7 +632,7 @@
     var cur = App.day(App.dayN()).w;
     scr.appendChild(h("div", { class: "list" }, C.weeks.map(function (W) {
       var days = 0; for (var d = (W.w - 1) * 7 + 1; d <= W.w * 7; d++) if (App.dayStatus(d) === "full" || App.dayStatus(d) === "min") days++;
-      return App.li(W.w === cur ? "star" : "today", "Week " + W.w + " · " + W.title, "Phase " + W.phase + " · " + W.target + " · " + days + "/7 days done", function () { App.go("week/" + W.w); }, W.w === cur ? "var(--accent)" : null);
+      return App.li(W.w === cur ? "star" : "today", "Week " + W.w + " · " + W.title, (["", "Building the basics", "Exam practice", "Last week"][W.phase] || "") + " · " + W.target + " · " + days + "/7 days done", function () { App.go("week/" + W.w); }, W.w === cur ? "var(--accent)" : null);
     })));
   });
 })();

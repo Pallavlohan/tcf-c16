@@ -165,7 +165,7 @@
     var next = keys.filter(function (k) { return G[k].d >= today; })[0];
     scr.appendChild(hero("Grammar Lab · built in", "Short lessons you hear and say", keys.length + " lessons · " + done + " done · every model sentence in 🇫🇷 and 🇨🇦 voices"));
     scr.appendChild(h("div", { class: "box info small" }, "Replaces the paper workbook: the point in 3 lines, an ear tip, model sentences with audio, 6 spoken drill items, then 3 sentences of your own for tonight's cards. Capped at 15 minutes, like the plan says."));
-    if (today > 95 || S().closed) scr.appendChild(h("div", { class: "box warn small" }, "Phase 2 and later: no new grammar. The Grammar Lab is closed for practice and stays here as read-only reference."));
+    if (today > 95 || S().closed) scr.appendChild(h("div", { class: "box warn small" }, "From Day 99: no new grammar. The Grammar Lab is closed for practice and stays here to look things up."));
     if (next) scr.appendChild(h("div", { class: "list" }, App.li("bolt", "Next lesson · Day " + G[next].d, G[next].t, function () { App.go("grammar" + qs({ k: next })); }, "var(--b)")));
     var cats = [];
     keys.forEach(function (k) { if (cats.indexOf(G[k].cat) < 0) cats.push(G[k].cat); });
@@ -220,7 +220,7 @@
       var filled = mine.filter(function (x) { return x && x.trim().length > 3; }).length, drilled = st.score != null;
       st.done = drilled && filled >= 3; App.save();
       status.className = "box small " + (st.done ? "ok" : "info");
-      status.textContent = (drilled ? "✓ Drill " + st.score + "/" + st.n : "☐ Drill (6 items)") + " · " + (filled >= 3 ? "✓" : "☐") + " 3 sentences (" + filled + "/3)" + (st.done ? " · lesson done" + (rid ? ", task gate passed" : "") : "");
+      status.textContent = (drilled ? "✓ Drill " + st.score + "/" + st.n : "☐ Drill (6 items)") + " · " + (filled >= 3 ? "✓" : "☐") + " 3 sentences (" + filled + "/3)" + (st.done ? " · lesson done" + (rid ? ", task passed" : "") : "");
       if (st.done && rid) App.rowResult(d, rid, { gate: true });
     }
     check();
@@ -359,7 +359,7 @@
     scr.appendChild(h("div", { class: "row", style: { gap: "8px", margin: "4px 0 10px" } }, h("span", { class: "small muted" }, "Speed"),
       segOf([[0.8, "0.8×"], [1, "1.0×"]], 1, function (v) { rate = v; })));
     var tabs = h("div", { class: "seg passes" }), body = h("div");
-    var labels = af ? ["1 · Listen", "2 · Tally", "3 · Audit", "4 · Retell"] : ["1 · Listen", "2 · Read", "3 · Check", "4 · Retell"];
+    var labels = af ? ["1 · Listen", "2 · Tally", "3 · Check", "4 · Retell"] : ["1 · Listen", "2 · Read", "3 · Check", "4 · Retell"];
     labels.forEach(function (lb, i) { tabs.appendChild(h("button", { onclick: function () { show(i + 1); } }, lb)); });
     scr.appendChild(tabs); scr.appendChild(body);
 
@@ -402,7 +402,7 @@
       function upd() {
         st.marks = marks; App.save();
         var y = marks.filter(function (m) { return m === 1; }).length, n = marks.filter(function (m) { return m != null; }).length;
-        score.textContent = "✓ " + y + " / " + marks.length + (n < marks.length ? " (" + (marks.length - n) + " to mark)" : y / marks.length >= 0.85 ? " · gate ✓" : " · gate needs 85%");
+        score.textContent = "✓ " + y + " / " + marks.length + (n < marks.length ? " (" + (marks.length - n) + " to mark)" : y / marks.length >= 0.85 ? " · passed ✓" : " · needs 85%");
         writeRow();
       }
       upd();
@@ -454,7 +454,7 @@
         body.appendChild(App.btn("Next: Pass 3 (check)", function () { show(3); }, "block", "next"));
       },
       check: function () {
-        body.appendChild(h("div", { class: "box info small" }, "Transcript hidden. Play each paragraph; mark ✓ if the gist was clear, ✗ if not. Gate: ✓ on at least 85% of paragraphs."));
+        body.appendChild(h("div", { class: "box info small" }, "Transcript hidden. Play each paragraph; mark ✓ if you got the main idea, ✗ if not. Pass: ✓ on at least 85% of paragraphs."));
         body.appendChild(tallyList(true));
         shadow();
         body.appendChild(App.btn("Next: Pass 4 (retell)", function () { show(4); }, "block", "next"));
@@ -473,12 +473,12 @@
       },
       retell: function () {
         var name = d ? App.recName(d, "story") : "S" + s.n + "_" + j + "_retell";
-        body.appendChild(h("div", { class: "box info small", html: "Transcript hidden. Retell this part for 60–90 s in the <b>" + App.esc(s.tense) + "</b>. Gate: at least 60 s, at most 3 pauses over 3 s." }));
+        body.appendChild(h("div", { class: "box info small", html: "Transcript hidden. Retell this part for 60–90 s in the <b>" + App.esc(s.tense) + "</b>. Pass: at least 60 s, at most 3 pauses over 3 s." }));
         body.appendChild(h("div", { class: "card small" }, h("b", null, "Prompts: "), "Qui ? Où ? Quel problème ? Qu'est-ce qui se passe à la fin ?"));
         body.appendChild(App.recUI({ name: name, d: d || App.dayN(), kind: "story", maxSec: 150, onSaved: function (rec) {
           st.retell = { s: Math.round(rec.ms / 1000), p: rec.pauses.count }; App.save(); writeRow();
           var ok = st.retell.s >= 60 && st.retell.p <= 3;
-          App.toast("Retell " + st.retell.s + " s · " + st.retell.p + " long pause" + (st.retell.p === 1 ? "" : "s") + (ok ? " · gate ✓" : ""), 3000);
+          App.toast("Retell " + st.retell.s + " s · " + st.retell.p + " long pause" + (st.retell.p === 1 ? "" : "s") + (ok ? " · passed ✓" : ""), 3000);
           if (ok) App.confetti();
         } }));
       }
@@ -552,7 +552,7 @@
     function upd() {
       st.marks = marks; App.save();
       var y = marks.filter(function (m) { return m === 1; }).length, n = marks.filter(function (m) { return m != null; }).length;
-      score.textContent = "✓ " + y + " / " + marks.length + (n < marks.length ? " · " + (marks.length - n) + " to mark" : y / marks.length >= 0.85 ? " · gate ✓ (≥ 85%)" : " · gate needs 85%");
+      score.textContent = "✓ " + y + " / " + marks.length + (n < marks.length ? " · " + (marks.length - n) + " to mark" : y / marks.length >= 0.85 ? " · passed ✓ (85% or more)" : " · needs 85%");
       if (d && rid && n === marks.length) App.rowResult(d, rid, { w: { 0: y, 1: marks.length }, gate: y / marks.length >= 0.85 });
     }
     upd();
@@ -574,13 +574,14 @@
   var LV = { A2: 0, B1: 1, B2: 2 };
   function hasCA(it) { return it.lines.some(function (l) { return RD.acc[l[0]] === "ca"; }); }
   function todayLvl() { var d = App.dayN(); return d < 48 ? "A2" : d <= 90 ? "B1" : "B1,B2"; }
+  function PRACTICE() { return RD.items.filter(function (it) { return !it.form; }); }   // forms A / B are kept for the mock
   function pickItems(o) {
     var lv = String(o.lvl || "A2,B1,B2").split(","), kinds = o.kind ? String(o.kind).split(",") : null, trap = o.trap && o.trap !== "ask" ? o.trap : null, seen = S().r.seen;
-    var pool = RD.items.filter(function (it) { return lv.indexOf(it.lvl) >= 0 && (!kinds || kinds.indexOf(it.kind) >= 0); });
+    var pool = PRACTICE().filter(function (it) { return lv.indexOf(it.lvl) >= 0 && (!kinds || kinds.indexOf(it.kind) >= 0); });
     function fresh(a) { return App.shuffle(a).sort(function (x, y) { return (seen[x.id] || 0) - (seen[y.id] || 0); }); }
     var out = fresh(pool.filter(function (it) { return !trap || it.trap === trap; })).slice(0, o.n);
     if (out.length < o.n) out = out.concat(fresh(pool.filter(function (it) { return out.indexOf(it) < 0; })).slice(0, o.n - out.length));
-    if (o.n > out.length) out = out.concat(fresh(RD.items.filter(function (it) { return out.indexOf(it) < 0; })).slice(0, o.n - out.length));
+    if (o.n > out.length) out = out.concat(fresh(PRACTICE().filter(function (it) { return out.indexOf(it) < 0; })).slice(0, o.n - out.length));
     if (o.ca) {
       var spare = fresh(pool.filter(function (it) { return out.indexOf(it) < 0 && hasCA(it); }));
       while (out.filter(hasCA).length < o.ca && spare.length) {
@@ -591,6 +592,7 @@
     return out;
   }
   App.radioPick = pickItems;
+  function mixMock() { return [].concat(pickItems({ lvl: "A2", n: 10, ca: 4 }), pickItems({ lvl: "B1", n: 17, ca: 7 }), pickItems({ lvl: "B2", n: 12, ca: 5 })); }
 
   App.route("radio", "drills", function (scr, args, q) {
     if (q.n) return q.trap === "ask" ? trapPicker(scr, q) : radioSession(scr, q);
@@ -599,13 +601,13 @@
 
   function radioHub(scr) {
     App.title("Radio C16");
-    var seen = S().r.seen, heard = RD.items.filter(function (it) { return seen[it.id]; }).length;
-    scr.appendChild(hero("Offline listening · TCF format", "Radio C16", RD.items.length + " items · announcements, messages, dialogues, radio, interviews · 20 voices 🇫🇷 + 🇨🇦 · " + heard + " heard"));
+    var seen = S().r.seen, heard = PRACTICE().filter(function (it) { return seen[it.id]; }).length;
+    scr.appendChild(hero("Offline listening · TCF format", "Radio C16", PRACTICE().length + " practice items · announcements, messages, dialogues, radio, interviews · 20 voices 🇫🇷 + 🇨🇦 · " + heard + " heard"));
     scr.appendChild(h("div", { class: "box warn small" }, "Written and voiced for this course (computer voices), modelled on the TCF Canada listening format and its distractor types. These are not official items and are not calibrated to the 699 scale: use them for practice and trap training, and use the linked official items for proof gates when you're online."));
     var o = { lvl: todayLvl(), mode: "exam", n: 10, trap: "" };
     scr.appendChild(h("div", { class: "list" }, App.li("bolt", "Today's broadcast", "5 fresh items at your level (" + o.lvl.replace(",", "–") + ") · learn mode", function () { App.go("radio" + qs({ lvl: o.lvl, n: 5, mode: "learn" })); }, "var(--a)")));
-    var fh = S().r.full || [], lastF = fh[fh.length - 1];
-    scr.appendChild(h("div", { class: "list" }, App.li("trophy", "Full practice mock", "39 items · A2 → B2 · 35 min" + (lastF ? " · last " + lastF.score + "/" + lastF.total : ""), function () { App.go("radio" + qs({ full: 1, n: 39 })); }, "var(--c)")));
+    var fh = S().r.full || [], lastF = fh[fh.length - 1], nextF = L.mockPlan(RD.items, S().r.seen).form, lab = L.mockLabel(lastF);
+    scr.appendChild(h("div", { class: "list" }, App.li("trophy", "Full practice test", "39 items · A2 → B2 · 35 min · next: " + (nextF === "mix" ? "fresh practice items" : "form " + nextF) + (lastF ? " · last " + lastF.score + "/" + lastF.total + (lab ? " (" + lab + ")" : "") : ""), function () { App.go("radio" + qs({ full: 1, n: 39 })); }, "var(--c)")));
     scr.appendChild(sec("Build a session"));
     var trapSeg = h("div", { class: "chips" });
     function paintTraps() {
@@ -637,9 +639,9 @@
     App.title("Pick your #1 trap");
     var by = {};
     S().r.log.forEach(function (e) { var it = RD.items.filter(function (x) { return x.id === e.id; })[0]; if (it && !e.ok) by[it.trap] = (by[it.trap] || 0) + 1; });
-    scr.appendChild(h("div", { class: "box info small" }, "Use the trap your mock autopsies flag most. Your Radio C16 misses so far are counted next to each one."));
+    scr.appendChild(h("div", { class: "box info small" }, "Pick the trap your practice-test miss grids show most. Your Radio C16 misses so far are counted next to each one."));
     scr.appendChild(h("div", { class: "list" }, Object.keys(TRAPS).map(function (k) {
-      var n = RD.items.filter(function (it) { return it.trap === k; }).length;
+      var n = PRACTICE().filter(function (it) { return it.trap === k; }).length;
       return App.li("target", TRAPS[k][0], TRAPS[k][1] + " · " + n + " items" + (by[k] ? " · you missed " + by[k] : ""), function () { App.go("radio" + qs(Object.assign({}, q, { trap: k })), true); }, "var(--c)");
     })));
   }
@@ -656,11 +658,11 @@
   function radioSession(scr, q) {
     var n = Math.max(1, +q.n || 10), mode = q.mode === "learn" ? "learn" : "exam", d = +q.d || 0, rid = q.rid || "", R = q.stand ? rowOf(d, rid) : null;
     var full = q.full === "1" || q.full === 1;
-    var items = full ? [].concat(pickItems({ lvl: "A2", n: 10, ca: 4 }), pickItems({ lvl: "B1", n: 17, ca: 7 }), pickItems({ lvl: "B2", n: 12, ca: 5 }))
-      : pickItems({ lvl: q.lvl, kind: q.kind, trap: q.trap, n: n, ca: +q.ca || 0 });
+    var plan = full ? L.mockPlan(RD.items, S().r.seen, q.form, mixMock) : null;   // held-out form A, then B, then fresh practice items
+    var items = full ? plan.items : pickItems({ lvl: q.lvl, kind: q.kind, trap: q.trap, n: n, ca: +q.ca || 0 });
     if (full) mode = "exam";
     if (mode === "exam") items.sort(function (a, b) { return LV[a.lvl] - LV[b.lvl]; });
-    App.title(full ? "Full practice mock" : "Radio C16 · " + (mode === "exam" ? "exam" : "learn"));
+    App.title(full ? "Full practice test" : "Radio C16 · " + (mode === "exam" ? "exam" : "learn"));
     var i = 0, answers = [], body = h("div"), skimT = null, clockT = null, left = 35 * 60, done = false, cur = null, strip = null;
     if (full) {
       var clk = h("span", { class: "pill mono examclock", role: "timer", "aria-label": "Time left" }, "35:00");
@@ -689,7 +691,8 @@
     function item() {
       clearTimeout(skimT);
       if (i >= items.length) return end();
-      var it = items[i], order = App.shuffle([0, 1, 2, 3]), chosen = null, played = 0, ca = hasCA(it);
+      var it = items[i], order = App.shuffle([0, 1, 2, 3]), chosen = null, played = 0, ca = hasCA(it), counted = false;
+      function heard() { if (counted) return; counted = true; S().r.seen[it.id] = (S().r.seen[it.id] || 0) + 1; App.save(); }
       var big = h("button", { class: "bigplay" + (ca ? " ca" : ""), "aria-label": "Play" }, App.ic("play"));
       var status = h("div", { class: "small muted", style: { marginTop: "8px" } });
       var fb = h("div");
@@ -701,7 +704,7 @@
       function play(rate) {
         clearTimeout(skimT);
         if (mode === "exam" && played >= 1) { App.toast("Single play: answer from memory"); return; }
-        played++; big.classList.add("playing"); status.textContent = "Listening…";
+        played++; heard(); big.classList.add("playing"); status.textContent = "Listening…";
         trackPlay(it.file, 0, null, rate || 1).then(function () { big.classList.remove("playing"); status.textContent = chosen != null ? "" : mode === "exam" ? "Choose your answer" : "Replay as often as you like"; });
       }
       big.onclick = function () { if (big.classList.contains("playing")) { App.stopAudio(); return; } play(); };
@@ -711,7 +714,7 @@
         if (chosen != null) return; chosen = k;
         var ok = k === it.a;
         answers.push({ it: it, k: k, ok: ok, plays: played });
-        S().r.seen[it.id] = (S().r.seen[it.id] || 0) + 1;
+        heard();
         S().r.log.push({ id: it.id, ok: ok, at: App.todayISO(), m: mode }); if (S().r.log.length > 800) S().r.log.shift();
         App.save();
         b.classList.add("on");
@@ -720,6 +723,8 @@
         opts.forEach(function (e, pos) { if (order[pos] === it.a) e.classList.add("right"); });
         if (!ok) b.classList.add("wrong");
         App.sfx(ok ? "ok" : "bad"); App.buzz(ok ? 10 : [20, 40, 20]);
+        fb.appendChild(h("p", { class: "small", style: { marginTop: "10px" } }, ok ? [h("b", null, "Right: "), it.o[it.a]]
+          : [h("b", null, "You picked: "), it.o[k], h("br"), h("b", null, "Right answer: "), it.o[it.a]]));
         fb.appendChild(explain(it));
         cur.next = function () { App.stopAudio(); i++; item(); };
         fb.appendChild(App.btn(i + 1 < items.length ? "Next item" : "See results", cur.next, "block", "next"));
@@ -754,20 +759,22 @@
       body.innerHTML = "";
       body.appendChild(h("div", { class: "card center" },
         h("div", { class: "stars", style: { color: "var(--accent)" } }, pct >= 95 ? "★★★" : pct >= 80 ? "★★☆" : pct >= 60 ? "★☆☆" : "☆☆☆"),
-        h("div", { class: "scoreline" }, score + " / " + total), h("p", { class: "muted" }, pct + "% · " + (mode === "exam" ? "single play" : "learn mode") + (R ? (g != null ? (pass ? " · task gate passed ✓" : " · gate needs " + Math.ceil(g * total) + "/" + total) : " · score written to the task") : "")),
+        h("div", { class: "scoreline" }, score + " / " + total), h("p", { class: "muted" }, pct + "% · " + (mode === "exam" ? "single play" : "learn mode") + (R ? (g != null ? (pass ? " · task passed ✓" : " · needs " + Math.ceil(g * total) + "/" + total) : " · score written to the task") : "")),
         worst ? h("p", null, "Most misses: ", h("b", null, TRAPS[worst] ? TRAPS[worst][0] : worst), TRAPS[worst] ? " · " + TRAPS[worst][1] : "") : null,
         h("div", { class: "btns" }, App.btn("New set", function () { App.go("radio" + qs(Object.assign({}, q)), true); }, "ghost", "replay"), App.btn("Done", function () { App.back(); }, ""))));
       if (full) {
         var lv = {}; items.forEach(function (it) { var t = lv[it.lvl] || (lv[it.lvl] = [0, 0]); t[1]++; });
         answers.forEach(function (a) { if (a.ok) lv[a.it.lvl][0]++; });
         var guide = L.mockGuide(lv), hist = S().r.full || (S().r.full = []);
-        hist.push({ at: App.todayISO(), d: d || App.dayN(), score: score, total: total, by: lv, k: guide.k, used: 35 * 60 - Math.max(0, left) }); if (hist.length > 30) hist.shift();
+        hist.push({ at: App.todayISO(), d: d || App.dayN(), score: score, total: total, by: lv, k: guide.k, used: 35 * 60 - Math.max(0, left), form: plan.form, first: plan.first, heard: plan.heard }); if (hist.length > 30) hist.shift();
         App.save();
         body.insertBefore(h("div", { class: "card" }, h("h2", null, "By level"),
           ["A2", "B1", "B2"].map(function (l) { var x = lv[l] || [0, 0], pc = x[1] ? Math.round(100 * x[0] / x[1]) : 0;
             return h("div", { class: "cardline" }, h("div", { class: "grow" }, h("b", null, l + " · " + x[0] + "/" + x[1]), h("div", { class: "progressbar", style: { margin: "4px 0 0" } }, h("div", { style: { width: pc + "%" } }))), h("span", { class: "pill" + (pc >= 70 ? " ok" : pc >= 50 ? " warn" : " bad") }, pc + "%")); }),
           h("p", null, h("b", null, "Rough guide: "), guide.t + "."),
-          h("p", { class: "small muted" }, "Time used " + App.mmss(35 * 60 - Math.max(0, left)) + " of 35:00. Original course items, not calibrated: the book mocks from Day 84 give the real /699.")), body.children[1] || null);
+          h("p", { class: "small" }, h("span", { class: "pill " + (plan.first ? "ok" : "warn") }, plan.first ? "First try" : "Repeat"), " ",
+            (plan.form === "mix" ? "Practice items" : "Form " + plan.form) + (plan.first ? ": none of these recordings was heard before, so this is a fair guide." : ": you had heard " + plan.heard + " of these 39 recordings before, so the score partly measures memory.")),
+          h("p", { class: "small muted" }, "Time used " + App.mmss(35 * 60 - Math.max(0, left)) + " of 35:00. These are course-made items, not official: the practice tests from Day 84 give a real score out of 699.")), body.children[1] || null);
       }
       var misses = answers.filter(function (a) { return !a.ok; });
       if (misses.length) {
@@ -781,13 +788,19 @@
     if (!full) { item(); return; }
     function begin() {
       examOn(true); startClock(); item();
-      App.topRight(App.iconBtn("close", "Leave the mock", function () {
-        App.confirm("Leave the mock?", "Your answers so far won't be scored.", "Leave", true).then(function (y) { if (y) App.tab("radio"); });
+      App.topRight(App.iconBtn("close", "Leave the practice test", function () {
+        App.confirm("Leave the practice test?", "Your answers so far won't be scored.", "Leave", true).then(function (y) { if (y) App.tab("radio"); });
       }));
     }
     cur = { next: begin };
     body.appendChild(h("div", { class: "card center examintro" },
-      h("h2", null, "Full practice mock · exam conditions"),
+      h("h2", null, "Full practice test · exam conditions"),
+      plan.first ? h("p", { class: "small" }, h("span", { class: "pill ok" }, "First try"), " ", plan.form === "mix" ? "39 practice recordings you haven't heard yet." : "Form " + plan.form + " is never used in practice, so this score is a fair guide.")
+        : h("div", { class: "box warn small", style: { textAlign: "left" } }, h("b", null, "Repeat: "), "you have heard " + plan.heard + " of these 39 recordings before, so this score partly measures memory. It will be marked “repeat”." + (plan.fresh.length ? " Form " + plan.fresh[0] + " is still new." : "")),
+      h("div", { class: "chips", style: { justifyContent: "center", margin: "0 0 6px" }, role: "group", "aria-label": "Choose the set" },
+        plan.forms.map(function (x) { return [x.f, "Form " + x.f + (x.heard ? " · used" : " · new")]; }).concat([["mix", "Practice items"]]).map(function (c) {
+          return h("button", { class: "chip-btn" + (plan.form === c[0] ? " on" : ""), "aria-pressed": String(plan.form === c[0]), onclick: function () { App.go("radio" + qs({ full: 1, n: 39, form: c[0] }), true); } }, c[1]);
+        })),
       h("ul", { class: "small", style: { textAlign: "left", display: "inline-block", margin: "6px 0 14px" } },
         h("li", null, "39 questions, A2 → B2, 35 minutes on the clock."),
         h("li", null, "Each recording plays once, 3 seconds after the question appears."),
